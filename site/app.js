@@ -2246,7 +2246,7 @@
     if (!wind) return;
     const h = Number(el('wx-range').value);
     const t = wxFmt.format(new Date(wind.t0 + h * 3.6e6)); wxInfo(t.charAt(0).toUpperCase() + t.slice(1) + (h === Number(el('wx-range').min) ? ' · maintenant' : ''));
-    drawWindMap(h); wavesKey = ''; drawWaves(h);
+    drawWindMap(h); wavesKey = ''; drawWaves(h); wxLayDraw(h);
   }
   async function wxLoad() {
     const seq = ++wxSeq, M = MODELS.find(x => x.id === model), bb = wxBox();
@@ -2266,7 +2266,7 @@
       r.min = hNow; r.max = W.nt - 1;
       const tS = new Date(ui.tStart.value), want = keepH != null ? keepH : (Number.isNaN(+tS) || (!tStartSet && !last) ? Date.now() : +tS);
       r.value = Math.max(hNow, Math.min(W.nt - 1, Math.round((want - W.t0) / 3.6e6)));
-      r.disabled = false; wxShow();
+      r.disabled = false; wxX = null; wxShow(); wxXLoad();
       // Vagues ensuite, sans bloquer le vent
       let V = null;
       if (M.wave) { try { V = await loadWaves(M.days, M.wave[0]); } catch (e) { V = null; } }
@@ -2300,8 +2300,175 @@
     el('wave-toggle').hidden = true;
     wxLoad();
   }
+  // ---------- Couches Rafales / Pluie / Pression (mode Météo seulement, ne touche pas au calcul de route) ----------
+  let wxLay = 'vent', wxX = null, wxXSeq = 0, wxXCanvas = null, wxXSea = null;
+  const RAFC = [[0, [166, 219, 160, 0]], [8, [166, 219, 160, 60]], [10, [166, 219, 160, 150]], [15, [90, 174, 97, 165]], [20, [242, 210, 75, 175]], [25, [243, 154, 46, 185]], [30, [224, 82, 42, 190]], [35, [183, 28, 28, 195]], [40, [142, 26, 107, 200]], [50, [74, 20, 140, 205]]];
+  const RAINC = [[0, [159, 216, 245, 0]], [0.09, [159, 216, 245, 0]], [0.1, [159, 216, 245, 130]], [0.5, [79, 179, 234, 165]], [1, [30, 120, 210, 180]], [2, [51, 67, 168, 190]], [5, [142, 36, 170, 200]], [10, [216, 27, 96, 210]]];
+  const scol = (S, v) => { if (v <= S[0][0]) return S[0][1]; for (let i = 1; i < S.length; i++) if (v <= S[i][0]) { const [x0, c0] = S[i - 1], [x1, c1] = S[i], f = (v - x0) / (x1 - x0); return c0.map((c, k) => c + (c1[k] - c) * f); } return S[S.length - 1][1]; };
+  // Pluie et pression : grille plus lâche, terre comprise (les isobares et la pluie ne s'arrêtent pas à la côte)
+  async function wxXLoad() {
+    if (!wxOn || !wind || (wxLay !== 'pluie' && wxLay !== 'pres')) return;
+    if (wxX && wxX.wt0 === wind.t0 && wxX.bb === wind.bb && wxX.model === model) return;
+    const seq = ++wxXSeq, W = wind, bb = W.bb, M = MODELS.find(x => x.id === model) || {};
+    const span = Math.max(bb.n - bb.s, bb.e - bb.w), step = Math.max(0.25, Math.ceil((span / 10) * 4) / 4);
+    const lats = [], lons = [];
+    for (let y = Math.floor(bb.s / step) * step; y <= Math.ceil(bb.n / step) * step + 1e-9; y += step) lats.push(+y.toFixed(3));
+    for (let x = Math.floor(bb.w / step) * step; x <= Math.ceil(bb.e / step) * step + 1e-9; x += step) lons.push(+x.toFixed(3));
+    const pts = []; lats.forEach(la => lons.forEach(lo => pts.push([la, lo])));
+    const chunks = []; for (let i = 0; i < pts.length; i += 80) chunks.push(pts.slice(i, i + 80));
+    wxInfoX('Chargement\u2026');
+    try {
+      const res = [];
+      for (const c of chunks) {
+        const url = 'https://api.open-meteo.com/v1/forecast'
+          + `?latitude=${c.map(p => clampLat(p[0])).join(',')}&longitude=${c.map(p => wrapLon(p[1])).join(',')}`
+          + `&hourly=precipitation,pressure_msl&models=${model}&forecast_days=${M.days || 7}&timezone=UTC`;
+        const j = await omJson(url); res.push(...(Array.isArray(j) ? j : [j]));
+        if (seq !== wxXSeq || !wxOn) return;
+      }
+      const nt = res[0].hourly.time.length, nx = lons.length, ny = lats.length;
+      const pr = new Float32Array(nt * ny * nx), ps = new Float32Array(nt * ny * nx);
+      res.forEach((l, k) => { const iy = Math.floor(k / nx), ix = k % nx; for (let t = 0; t < nt; t++) { const o = (t * ny + iy) * nx + ix; const a1 = l.hourly.precipitation[t], b1 = l.hourly.pressure_msl[t]; pr[o] = a1 == null ? NaN : a1; ps[o] = b1 == null ? NaN : b1; } });
+      wxX = { lats, lons, step, nx, ny, nt, t0: Date.parse(res[0].hourly.time[0] + 'Z'), pr, ps, wt0: W.t0, bb: W.bb, model };
+      wxInfoX('');
+      wxLayDraw(Number(el('wx-range').value));
+    } catch (e) { if (seq === wxXSeq) wxInfoX('Pluie et pression indisponibles pour ce modèle.'); }
+  }
+  function wxInfoX(t) { if (!t) { wxShowTime(); return; } const i = el('wx-time'); i.textContent = t; }
+  function wxShowTime() { if (!wind) return; const h = Number(el('wx-range').value), t = wxFmt.format(new Date(wind.t0 + h * 3.6e6)); wxInfo(t.charAt(0).toUpperCase() + t.slice(1) + (h === Number(el('wx-range').min) ? ' · maintenant' : '')); }
+  // Valeur interpolée (bilinéaire) d'un champ de wxX à l'heure t (index entier)
+  function xAt(F, X, lat, lon, t) {
+    const fx = (lon - X.lons[0]) / X.step, fy = (lat - X.lats[0]) / X.step;
+    if (fx < 0 || fy < 0 || fx > X.nx - 1 || fy > X.ny - 1) return NaN;
+    const x0 = Math.min(X.nx - 2, Math.floor(fx)), y0 = Math.min(X.ny - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0, b = t * X.ny * X.nx;
+    let s = 0, w = 0;
+    for (const [xx, wx] of [[x0, 1 - ax], [x0 + 1, ax]]) for (const [yy, wy] of [[y0, 1 - ay], [y0 + 1, ay]]) { const v = F[b + yy * X.nx + xx], q = wx * wy; if (!Number.isNaN(v) && q > 0) { s += v * q; w += q; } }
+    return w > 1e-6 ? s / w : NaN;
+  }
+  function gustAt(lat, lon, h) { // rafales de la grille du vent (mer seulement)
+    const W = wind; if (!W || !W.g) return NaN;
+    const fx = (lon - W.lons[0]) / W.step, fy = (lat - W.lats[0]) / W.step;
+    if (fx < 0 || fy < 0 || fx > W.nx - 1 || fy > W.ny - 1) return NaN;
+    const x0 = Math.min(W.nx - 2, Math.floor(fx)), y0 = Math.min(W.ny - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0, b = Math.round(h) * W.ny * W.nx;
+    let s = 0, w = 0;
+    for (const [xx, wx] of [[x0, 1 - ax], [x0 + 1, ax]]) for (const [yy, wy] of [[y0, 1 - ay], [y0 + 1, ay]]) { const v = W.g[b + yy * W.nx + xx], q = wx * wy; if (!Number.isNaN(v) && q > 0) { s += v * q; w += q; } }
+    return w > 1e-6 ? s / w : NaN;
+  }
+  function wxLayLegends() {
+    el('raf-legend').hidden = !(wxOn && wxLay === 'raf');
+    el('rain-legend').hidden = !(wxOn && wxLay === 'pluie');
+    el('pres-legend').hidden = !(wxOn && wxLay === 'pres');
+    el('wx-lay').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === wxLay)));
+  }
+  function wxLayClear() {
+    if (map.getLayer('wxfield')) map.setLayoutProperty('wxfield', 'visibility', 'none');
+    if (map.getSource('isobars')) map.getSource('isobars').setData(EMPTY);
+    if (map.getSource('presshl')) map.getSource('presshl').setData(EMPTY);
+    ['raf-legend', 'rain-legend', 'pres-legend'].forEach(id => { el(id).hidden = true; });
+  }
+  function wxLayDraw(h) {
+    if (!wxOn || !wind) return;
+    wxLayLegends();
+    const hh = Math.round(h != null ? h : Number(el('wx-range').value));
+    // Image colorée : rafales (mer) ou pluie (partout), en projection Mercator comme les vagues
+    const field = wxLay === 'raf' ? 'raf' : wxLay === 'pluie' && wxX ? 'pluie' : null;
+    if (!field) { if (map.getLayer('wxfield')) map.setLayoutProperty('wxfield', 'visibility', 'none'); }
+    else {
+      const W = wind, X = wxX, la0 = Math.max(-80, field === 'raf' ? W.lats[0] : X.lats[0]), la1 = Math.min(80, field === 'raf' ? W.lats[W.ny - 1] : X.lats[X.ny - 1]);
+      const lo0 = field === 'raf' ? W.lons[0] : X.lons[0], lo1 = field === 'raf' ? W.lons[W.nx - 1] : X.lons[X.nx - 1];
+      const NX = 260, ym0 = merc(la0), ym1 = merc(la1), NY = Math.max(40, Math.min(520, Math.round(NX * (ym1 - ym0) / rad(lo1 - lo0))));
+      if (!wxXCanvas || wxXCanvas.width !== NX || wxXCanvas.height !== NY) { wxXCanvas = document.createElement('canvas'); wxXCanvas.width = NX; wxXCanvas.height = NY; }
+      const bk = [la0, la1, lo0, lo1, NX, NY].join(':');
+      if (field === 'raf' && (!wxXSea || wxXSea.k !== bk)) { const sea = new Uint8Array(NX * NY); for (let j = 0; j < NY; j++) { const la = imerc(ym1 - (ym1 - ym0) * (j + 0.5) / NY); for (let i = 0; i < NX; i++) sea[j * NX + i] = isLand(la, lo0 + (lo1 - lo0) * (i + 0.5) / NX) ? 0 : 1; } wxXSea = { k: bk, sea }; }
+      const tX = field === 'pluie' ? Math.round((W.t0 + hh * 3.6e6 - X.t0) / 3.6e6) : 0;
+      const g = wxXCanvas.getContext('2d'), img = g.createImageData(NX, NY);
+      if (field === 'raf' || (tX >= 0 && tX < X.nt)) for (let j = 0; j < NY; j++) {
+        const la = imerc(ym1 - (ym1 - ym0) * (j + 0.5) / NY);
+        for (let i = 0; i < NX; i++) {
+          const o = j * NX + i, lo = lo0 + (lo1 - lo0) * (i + 0.5) / NX;
+          if (field === 'raf' && !wxXSea.sea[o]) continue;
+          const v = field === 'raf' ? gustAt(la, lo, hh) : xAt(X.pr, X, la, lo, tX);
+          if (Number.isNaN(v)) continue;
+          const c = scol(field === 'raf' ? RAFC : RAINC, v);
+          img.data[o * 4] = c[0]; img.data[o * 4 + 1] = c[1]; img.data[o * 4 + 2] = c[2]; img.data[o * 4 + 3] = c[3];
+        }
+      }
+      g.putImageData(img, 0, 0);
+      const coords = [[lo0, la1], [lo1, la1], [lo1, la0], [lo0, la0]], url = wxXCanvas.toDataURL(), src = map.getSource('wxfield');
+      if (src) src.updateImage({ url, coordinates: coords });
+      else map.addLayer({ id: 'wxfield', type: 'raster', source: (map.addSource('wxfield', { type: 'image', url, coordinates: coords }), 'wxfield'), paint: { 'raster-opacity': 0.85, 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }, map.getLayer('wind') ? 'wind' : undefined);
+      map.setPaintProperty('wxfield', 'raster-opacity', field === 'raf' ? 0.85 : 0.6);
+      map.setLayoutProperty('wxfield', 'visibility', 'visible');
+    }
+    // Isobares
+    if (!map.getSource('isobars')) {
+      map.addSource('isobars', { type: 'geojson', data: EMPTY });
+      map.addSource('presshl', { type: 'geojson', data: EMPTY });
+      const bef = map.getLayer('wind') ? 'wind' : undefined;
+      map.addLayer({ id: 'isobars', type: 'line', source: 'isobars', paint: { 'line-color': '#5b2a86', 'line-width': ['case', ['==', ['%', ['get', 'p'], 8], 0], 2, 1.2], 'line-opacity': 0.85 } }, bef);
+      map.addLayer({ id: 'isobars-lbl', type: 'symbol', source: 'isobars', layout: { 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['to-string', ['get', 'p']], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-keep-upright': true }, paint: { 'text-color': '#5b2a86', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.5 } }, bef);
+      map.addLayer({ id: 'presshl', type: 'symbol', source: 'presshl', layout: { 'text-field': ['get', 't'], 'text-size': 22, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true }, paint: { 'text-color': ['get', 'c'], 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 2 } }, bef);
+    }
+    if (wxLay !== 'pres' || !wxX) { map.getSource('isobars').setData(EMPTY); map.getSource('presshl').setData(EMPTY); return; }
+    const X = wxX, tX = Math.round((wind.t0 + hh * 3.6e6 - X.t0) / 3.6e6);
+    if (tX < 0 || tX >= X.nt) { map.getSource('isobars').setData(EMPTY); map.getSource('presshl').setData(EMPTY); return; }
+    // Grille affinée ×4 (bilinéaire) puis lignes de niveau (carrés de marche)
+    const K = 4, GX = (X.nx - 1) * K + 1, GY = (X.ny - 1) * K + 1, G = new Float32Array(GX * GY);
+    let pmin = Infinity, pmax = -Infinity;
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { const v = xAt(X.ps, X, X.lats[0] + j * X.step / K, X.lons[0] + i * X.step / K, tX); G[j * GX + i] = v; if (v < pmin) pmin = v; if (v > pmax) pmax = v; }
+    const segs = [];
+    const LL = (i, j) => [+(X.lons[0] + i * X.step / K).toFixed(4), +(X.lats[0] + j * X.step / K).toFixed(4)];
+    for (let L = Math.ceil(pmin / 2) * 2; L <= pmax; L += 2) {
+      for (let j = 0; j < GY - 1; j++) for (let i = 0; i < GX - 1; i++) {
+        const a0 = G[j * GX + i], b0 = G[j * GX + i + 1], c0 = G[(j + 1) * GX + i + 1], d0 = G[(j + 1) * GX + i];
+        if ([a0, b0, c0, d0].some(Number.isNaN)) continue;
+        const e = [];
+        const cut = (v1, v2, p1, p2) => { if ((v1 < L) !== (v2 < L)) { const f = (L - v1) / (v2 - v1); e.push([p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f]); } };
+        cut(a0, b0, [i, j], [i + 1, j]); cut(b0, c0, [i + 1, j], [i + 1, j + 1]); cut(c0, d0, [i + 1, j + 1], [i, j + 1]); cut(d0, a0, [i, j + 1], [i, j]);
+        if (e.length >= 2) segs.push([L, e[0], e[1]]);
+        if (e.length === 4) segs.push([L, e[2], e[3]]);
+      }
+    }
+    // Segments raccordés en lignes (pour que les étiquettes suivent les isobares)
+    const byL = new Map(); for (const s of segs) { if (!byL.has(s[0])) byL.set(s[0], []); byL.get(s[0]).push(s); }
+    const feats = [], key = p => p[0].toFixed(3) + ',' + p[1].toFixed(3);
+    for (const [L, ss] of byL) {
+      const ends = new Map(), used = new Uint8Array(ss.length);
+      ss.forEach((s, k) => { for (const q of [s[1], s[2]]) { const kk = key(q); if (!ends.has(kk)) ends.set(kk, []); ends.get(kk).push(k); } });
+      for (let k = 0; k < ss.length; k++) {
+        if (used[k]) continue; used[k] = 1;
+        const line = [ss[k][1], ss[k][2]];
+        for (const dir of [1, 0]) {
+          for (;;) {
+            const tip = dir ? line[line.length - 1] : line[0], c = (ends.get(key(tip)) || []).find(m => !used[m]);
+            if (c == null) break; used[c] = 1;
+            const nx2 = key(ss[c][1]) === key(tip) ? ss[c][2] : ss[c][1];
+            if (dir) line.push(nx2); else line.unshift(nx2);
+          }
+        }
+        if (line.length > 2) feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: line.map(q => LL(q[0], q[1])) }, properties: { p: L } });
+      }
+    }
+    map.getSource('isobars').setData({ type: 'FeatureCollection', features: feats });
+    // A et D : minimum ou maximum local net sur la grille d'origine
+    const hl = [];
+    for (let j = 1; j < X.ny - 1; j++) for (let i = 1; i < X.nx - 1; i++) {
+      const b = tX * X.ny * X.nx, v = X.ps[b + j * X.nx + i]; if (Number.isNaN(v)) continue;
+      let mx = true, mn = true;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const w = X.ps[b + (j + dj) * X.nx + i + di]; if (Number.isNaN(w)) { mx = mn = false; continue; } if (w >= v) mx = false; if (w <= v) mn = false; }
+      if ((mx && v > 1012) || (mn && v < 1012)) hl.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [X.lons[i], X.lats[j]] }, properties: { t: mx ? 'A' : 'D', c: mx ? '#1f5f8b' : '#b8322a' } });
+    }
+    map.getSource('presshl').setData({ type: 'FeatureCollection', features: hl });
+  }
+  el('wx-lay').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    wxLay = b.dataset.v;
+    // Rafales et pluie remplacent le fond coloré des vagues
+    if ((wxLay === 'raf' || wxLay === 'pluie') && showWaves) el('wave-toggle').click();
+    wxLayDraw(); wxXLoad();
+  }));
+  el('wave-toggle').addEventListener('click', () => { if (wxOn && showWaves && (wxLay === 'raf' || wxLay === 'pluie')) { wxLay = 'vent'; wxLayDraw(); } });
   function wxClose(keep) {
-    wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx');
+    wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx'); wxLayClear();
     el('wx-btn').setAttribute('aria-pressed', 'false');
     el('wx-bar').hidden = true;
     if (!keep && last && wxSaved) {
@@ -3954,7 +4121,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=217`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=218`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

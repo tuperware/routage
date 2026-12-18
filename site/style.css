@@ -721,3 +721,8 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
   .wave-fab.folded .fab-fold::before { content: ""; position: absolute; inset: -8px 0 -8px -14px; } /* zone de toucher plus large */
 }
 
+
+/* Couches de la carte météo : Vent / Rafales / Pluie / Pression */
+.wx-lay { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wx-lay button { min-height: 44px; padding: 0 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #0b3a5c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.wx-lay button[aria-pressed="true"] { background: #1f5f8b; border-color: #1f5f8b; color: #fff; }
