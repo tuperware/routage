@@ -2508,7 +2508,6 @@
   }
   async function exportGrib() {
     const b = el('wx-grib'); if (!wind || !wxOn) return;
-    if (NATIVE_APP) { wxInfo("Export GRIB : ouvre routage.pplx.app dans Chrome (pas encore possible dans l'application).", true); return; }
     b.disabled = true; b.innerHTML = 'Export…<small>GRIB</small>';
     try {
       await wxXLoad(true);
@@ -2535,6 +2534,14 @@
       }
       const z = v => String(v).padStart(2, '0'), d = new Date();
       const fname = `routage_${model.replace(/[^a-z0-9]+/gi, '_')}_${z(ref.getDate())}${z(ref.getMonth() + 1)}_${z(ref.getHours())}h_export-${z(d.getHours())}h${z(d.getMinutes())}m${z(d.getSeconds())}.grb`;
+      if (NATIVE_APP) { // appli Android : « Envoyer vers » (OpenCPN, qtVlm, Fichiers…)
+        const all = new Uint8Array(msgs.reduce((s, m) => s + m.length, 0)); let o = 0; for (const m of msgs) { all.set(m, o); o += m.length; }
+        let bin = ''; for (let i = 0; i < all.length; i += 0x8000) bin += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
+        const P = window.Capacitor.Plugins && window.Capacitor.Plugins.GpxOpen;
+        try { await (P ? P.openBin({ name: fname, b64: btoa(bin), mime: 'application/octet-stream' }) : window.Capacitor.nativePromise('GpxOpen', 'openBin', { name: fname, b64: btoa(bin), mime: 'application/octet-stream' })); b.innerHTML = 'Exporté<small>GRIB</small>'; }
+        catch (e) { wxInfo("Export GRIB : installe la nouvelle version de l'application, ou passe par Chrome.", true); b.innerHTML = 'Exporter<small>GRIB</small>'; }
+        b.disabled = false; return;
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(msgs, { type: 'application/octet-stream' })); a.download = fname;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -4198,7 +4205,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=219`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=220`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
