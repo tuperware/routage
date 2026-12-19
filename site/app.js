@@ -2562,7 +2562,13 @@
         let bin = ''; for (let i = 0; i < all.length; i += 0x8000) bin += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
         const P = window.Capacitor.Plugins && window.Capacitor.Plugins.GpxOpen;
         const call = (m, o) => (P && P[m] ? P[m](o) : window.Capacitor.nativePromise('GpxOpen', m, o));
-        try { const r = await call('saveAs', { name: fname, b64: btoa(bin) }); b.innerHTML = r && r.cancelled ? 'Exporter<small>GRIB</small>' : 'Exporté<small>GRIB</small>'; b.disabled = false; return; } catch (e) { /* appli plus ancienne */ }
+        try {
+          const r = await call('saveAs', { name: fname, b64: btoa(bin) }); b.disabled = false;
+          if (r && r.cancelled) { b.innerHTML = 'Exporter<small>GRIB</small>'; return; }
+          b.innerHTML = 'Exporté<small>GRIB</small>';
+          try { const h = await call('hasApp', { pkg: 'org.opencpn.opencpn' }); if (h && h.ok) { b.innerHTML = 'Ouvrir<small>OpenCPN</small>'; b.dataset.ocpn = '1'; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { delete b.dataset.ocpn; b.innerHTML = 'Exporter<small>GRIB</small>'; }, 20000); } } catch (e) { /* appli 2.3 */ }
+          return;
+        } catch (e) { /* appli plus ancienne */ }
         try { await call('saveDownload', { name: fname, b64: btoa(bin) }); b.innerHTML = 'Exporté<small>GRIB</small>'; b.disabled = false; return; } catch (e) { /* ancienne appli : partage */ }
         try { await (P ? P.openBin({ name: fname, b64: btoa(bin), mime: 'application/octet-stream' }) : window.Capacitor.nativePromise('GpxOpen', 'openBin', { name: fname, b64: btoa(bin), mime: 'application/octet-stream' })); b.innerHTML = 'Exporté<small>GRIB</small>'; }
         catch (e) { wxInfo("Export GRIB : installe la nouvelle version de l'application, ou passe par Chrome.", true); b.innerHTML = 'Exporter<small>GRIB</small>'; }
@@ -2583,8 +2589,18 @@
     b.disabled = false; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { b.innerHTML = 'Exporter<small>GRIB</small>'; }, 3000);
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  el('wx-grib').addEventListener('click', exportGrib);
+  el('wx-grib').addEventListener('click', () => {
+    const b = el('wx-grib');
+    if (b.dataset.ocpn) { // après l'export : ouvrir OpenCPN
+      delete b.dataset.ocpn; clearTimeout(exportGrib.t); b.innerHTML = 'Exporter<small>GRIB</small>';
+      const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpxOpen;
+      (P && P.openApp ? P.openApp({ pkg: 'org.opencpn.opencpn' }) : window.Capacitor.nativePromise('GpxOpen', 'openApp', { pkg: 'org.opencpn.opencpn' })).catch(() => {});
+      return;
+    }
+    exportGrib();
+  });
   function wxClose(keep) {
+    { const g = el('wx-grib'); if (g && g.dataset.ocpn) { delete g.dataset.ocpn; g.innerHTML = 'Exporter<small>GRIB</small>'; } }
     wxLay = 'vent'; wxLaySync();
     wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx'); wxLayClear();
     el('wx-btn').setAttribute('aria-pressed', 'false');
@@ -4239,7 +4255,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=224`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=225`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -136,4 +136,22 @@ public class GpxPlugin extends Plugin {
             call.reject("Enregistrement impossible : " + e.getMessage());
         }
     }
+
+    // Appli installée ? (OpenCPN)
+    @PluginMethod
+    public void hasApp(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ok", getContext().getPackageManager().getLaunchIntentForPackage(call.getString("pkg", "")) != null);
+        call.resolve(r);
+    }
+
+    // Ouvre une appli (OpenCPN)
+    @PluginMethod
+    public void openApp(PluginCall call) {
+        Intent i = getContext().getPackageManager().getLaunchIntentForPackage(call.getString("pkg", ""));
+        if (i == null) { call.reject("Appli absente"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
 }
