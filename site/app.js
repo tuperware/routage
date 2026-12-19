@@ -2523,16 +2523,16 @@
         msgs.push(grib1Msg({ ...base, param: 33, vals: U }), grib1Msg({ ...base, param: 34, vals: V }));
         if (W.g) msgs.push(grib1Msg({ ...base, param: 180, ltype: 1, level: 0, vals: G })); // rafales comme dans les GRIB GFS
       }
-      // Vagues (hauteur, direction d'où elles viennent, période) et courant, sur leur propre grille
-      const Vg = waves;
-      if (Vg && Vg.lats) {
-        const m = Vg.nx * Vg.ny;
+      // Tout sur la même grille que le vent (certains lecteurs, dont OpenCPN, s'y retrouvent mieux)
+      const gridOf = (fn, t) => { const A = new Float32Array(n); let k = 0; for (let j = 0; j < W.ny; j++) for (let i = 0; i < W.nx; i++) A[k++] = fn(W.lats[j], W.lons[i], t); return A; };
+      const base0 = { nx: W.nx, ny: W.ny, la0: W.lats[0], lo0: W.lons[0], step: W.step, ref };
+      if (waves) {
         for (let t = 0; t < W.nt; t++) {
-          const tv = Math.round(t - Vg.off); if (tv < 0 || tv >= Vg.nt) continue;
-          const H = new Float32Array(m), Dd = new Float32Array(m), T = new Float32Array(m);
-          for (let i = 0; i < m; i++) { const o = tv * m + i, h = Vg.hs[o]; H[i] = h; Dd[i] = Number.isNaN(h) ? NaN : norm360(deg(Math.atan2(Vg.cx[o], Vg.cy[o]))); T[i] = Number.isNaN(h) ? NaN : Vg.tp[o]; }
-          const base = { nx: Vg.nx, ny: Vg.ny, la0: Vg.lats[0], lo0: Vg.lons[0], step: Vg.step, ref, P1: t, ltype: 1, level: 0 };
-          msgs.push(grib1Msg({ ...base, param: 100, D: 1, vals: H }), grib1Msg({ ...base, param: 101, D: 0, vals: Dd }), grib1Msg({ ...base, param: 103, D: 1, vals: T }));
+          const H = new Float32Array(n), Dd = new Float32Array(n), T = new Float32Array(n); let any = false, k = 0;
+          for (let j = 0; j < W.ny; j++) for (let i = 0; i < W.nx; i++, k++) { const w = waveAt(W.lats[j], W.lons[i], t); if (w) { any = true; H[k] = w.hs; Dd[k] = w.dir; T[k] = w.tp; } else { H[k] = Dd[k] = T[k] = NaN; } }
+          if (!any) continue;
+          const b0 = { ...base0, P1: t, ltype: 1, level: 0 };
+          msgs.push(grib1Msg({ ...b0, param: 100, D: 1, vals: H }), grib1Msg({ ...b0, param: 101, D: 0, vals: Dd }), grib1Msg({ ...b0, param: 103, D: 1, vals: T }));
         }
       }
       const Cu = currents;
@@ -2547,12 +2547,10 @@
       }
       const X = wxX && wxX.wt0 === W.t0 && wxX.model === model ? wxX : null;
       if (X) {
-        const m = X.nx * X.ny;
         for (let t = 0; t < W.nt; t++) {
           const tX = Math.round((W.t0 + t * 3.6e6 - X.t0) / 3.6e6); if (tX < 0 || tX >= X.nt) continue;
-          const Pa = new Float32Array(m); for (let i = 0; i < m; i++) Pa[i] = X.ps[tX * m + i] * 100;
-          const Rn = new Float32Array(m); for (let i = 0; i < m; i++) Rn[i] = X.pr[tX * m + i];
-          const base = { nx: X.nx, ny: X.ny, la0: X.lats[0], lo0: X.lons[0], step: X.step, ref, P1: t, D: 0 };
+          const Pa = gridOf((la, lo) => xAt(X.ps, X, la, lo, tX) * 100), Rn = gridOf((la, lo) => xAt(X.pr, X, la, lo, tX));
+          const base = { ...base0, P1: t, D: 0 };
           msgs.push(grib1Msg({ ...base, param: 2, ltype: 102, level: 0, vals: Pa }));
           if (t >= 1 && t <= 255) msgs.push(grib1Msg({ ...base, param: 61, ltype: 1, level: 0, D: 1, tr: 4, P1: t - 1, P2: t, vals: Rn })); // pluie de l'heure écoulée
         }
@@ -2563,6 +2561,8 @@
         const all = new Uint8Array(msgs.reduce((s, m) => s + m.length, 0)); let o = 0; for (const m of msgs) { all.set(m, o); o += m.length; }
         let bin = ''; for (let i = 0; i < all.length; i += 0x8000) bin += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
         const P = window.Capacitor.Plugins && window.Capacitor.Plugins.GpxOpen;
+        const call = (m, o) => (P && P[m] ? P[m](o) : window.Capacitor.nativePromise('GpxOpen', m, o));
+        try { await call('saveDownload', { name: fname, b64: btoa(bin) }); b.innerHTML = 'Exporté<small>GRIB</small>'; wxInfo('GRIB enregistré dans Téléchargements. Dans OpenCPN : GRIB › Ouvrir › Téléchargements.'); b.disabled = false; return; } catch (e) { /* ancienne appli : partage */ }
         try { await (P ? P.openBin({ name: fname, b64: btoa(bin), mime: 'application/octet-stream' }) : window.Capacitor.nativePromise('GpxOpen', 'openBin', { name: fname, b64: btoa(bin), mime: 'application/octet-stream' })); b.innerHTML = 'Exporté<small>GRIB</small>'; }
         catch (e) { wxInfo("Export GRIB : installe la nouvelle version de l'application, ou passe par Chrome.", true); b.innerHTML = 'Exporter<small>GRIB</small>'; }
         b.disabled = false; return;
@@ -4231,7 +4231,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=221`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=222`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

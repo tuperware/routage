@@ -12,6 +12,11 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import android.util.Base64;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import java.io.OutputStream;
 
 // « Ouvrir avec » : écrit le GPX dans le cache et propose Navionics, TZ iBoat, etc.
 @CapacitorPlugin(name = "GpxOpen")
@@ -79,6 +84,27 @@ public class GpxPlugin extends Plugin {
             JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
         } catch (Exception e) {
             call.reject("Ouverture impossible : " + e.getMessage());
+        }
+    }
+
+    // Fichier binaire (GRIB) enregistré dans Téléchargements (Android 10 et plus, sans autorisation)
+    @PluginMethod
+    public void saveDownload(PluginCall call) {
+        String name = call.getString("name", "meteo.grb").replaceAll("[^A-Za-z0-9._-]", "_");
+        String b64 = call.getString("b64", "");
+        try {
+            byte[] data = Base64.decode(b64, Base64.DEFAULT);
+            if (Build.VERSION.SDK_INT < 29) { call.reject("Android trop ancien"); return; }
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) { call.reject("Enregistrement impossible"); return; }
+            try (OutputStream o = getContext().getContentResolver().openOutputStream(uri)) { o.write(data); }
+            JSObject r = new JSObject(); r.put("ok", true); r.put("name", name); call.resolve(r);
+        } catch (Exception e) {
+            call.reject("Enregistrement impossible : " + e.getMessage());
         }
     }
 }
