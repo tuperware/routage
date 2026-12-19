@@ -2462,11 +2462,14 @@
   }
   el('wx-lay').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     wxLay = b.dataset.v;
-    // Rafales et pluie remplacent le fond coloré des vagues
-    if ((wxLay === 'raf' || wxLay === 'pluie') && showWaves) el('wave-toggle').click();
+    wxLaySync();
     wxLayDraw(); wxXLoad();
   }));
-  el('wave-toggle').addEventListener('click', () => { if (wxOn && showWaves && (wxLay === 'raf' || wxLay === 'pluie')) { wxLay = 'vent'; wxLayDraw(); } });
+  // Une seule couche à la fois : Vagues et Courant suivent le choix de la barre Météo
+  function wxLaySync() {
+    if (showWaves !== (wxLay === 'vag')) el('wave-toggle').click();
+    if (showCur !== (wxLay === 'cour')) el('cur-toggle').click();
+  }
   // ---------- Export GRIB (édition 1) : vent 10 m, rafales et pression de la zone affichée, lisible par OpenCPN, qtVlm, XyGrib… ----------
   function ibmFloat(x) { // nombre flottant IBM (4 octets), arrondi vers le bas pour que la référence reste ≤ au minimum
     const b = new Uint8Array(4); if (x === 0) return b;
@@ -2520,6 +2523,28 @@
         msgs.push(grib1Msg({ ...base, param: 33, vals: U }), grib1Msg({ ...base, param: 34, vals: V }));
         if (W.g) msgs.push(grib1Msg({ ...base, param: 180, ltype: 1, level: 0, vals: G })); // rafales comme dans les GRIB GFS
       }
+      // Vagues (hauteur, direction d'où elles viennent, période) et courant, sur leur propre grille
+      const Vg = waves;
+      if (Vg && Vg.lats) {
+        const m = Vg.nx * Vg.ny;
+        for (let t = 0; t < W.nt; t++) {
+          const tv = Math.round(t - Vg.off); if (tv < 0 || tv >= Vg.nt) continue;
+          const H = new Float32Array(m), Dd = new Float32Array(m), T = new Float32Array(m);
+          for (let i = 0; i < m; i++) { const o = tv * m + i, h = Vg.hs[o]; H[i] = h; Dd[i] = Number.isNaN(h) ? NaN : norm360(deg(Math.atan2(Vg.cx[o], Vg.cy[o]))); T[i] = Number.isNaN(h) ? NaN : Vg.tp[o]; }
+          const base = { nx: Vg.nx, ny: Vg.ny, la0: Vg.lats[0], lo0: Vg.lons[0], step: Vg.step, ref, P1: t, ltype: 1, level: 0 };
+          msgs.push(grib1Msg({ ...base, param: 100, D: 1, vals: H }), grib1Msg({ ...base, param: 101, D: 0, vals: Dd }), grib1Msg({ ...base, param: 103, D: 1, vals: T }));
+        }
+      }
+      const Cu = currents;
+      if (Cu) {
+        for (let t = 0; t < W.nt; t++) {
+          const tc = Math.round(t - Cu.off); if (tc < 0 || tc >= Cu.nt) continue;
+          const U = new Float32Array(n), V = new Float32Array(n);
+          for (let i = 0; i < n; i++) { U[i] = Cu.u[tc * n + i] / KN; V[i] = Cu.v[tc * n + i] / KN; }
+          const base = { nx: W.nx, ny: W.ny, la0: W.lats[0], lo0: W.lons[0], step: W.step, ref, P1: t, ltype: 1, level: 0, D: 2 };
+          msgs.push(grib1Msg({ ...base, param: 49, vals: U }), grib1Msg({ ...base, param: 50, vals: V }));
+        }
+      }
       const X = wxX && wxX.wt0 === W.t0 && wxX.model === model ? wxX : null;
       if (X) {
         const m = X.nx * X.ny;
@@ -2552,6 +2577,7 @@
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   el('wx-grib').addEventListener('click', exportGrib);
   function wxClose(keep) {
+    wxLay = 'vent'; wxLaySync();
     wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx'); wxLayClear();
     el('wx-btn').setAttribute('aria-pressed', 'false');
     el('wx-bar').hidden = true;
@@ -4205,7 +4231,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=220`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=221`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

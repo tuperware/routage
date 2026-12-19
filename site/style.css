@@ -723,7 +723,7 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
 
 
 /* Couches de la carte météo : Vent / Rafales / Pluie / Pression */
-.wx-lay { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wx-lay { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .wx-lay button { min-height: 44px; padding: 0 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #0b3a5c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .wx-lay button[aria-pressed="true"] { background: #1f5f8b; border-color: #1f5f8b; color: #fff; }
 
@@ -731,3 +731,6 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
 .wx-head select { flex: 1 1 auto; min-width: 0; }
 .wx-grib { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; flex: 0 0 auto; }
 .wx-grib small { font-size: 12px; font-weight: 500; opacity: .85; }
+
+/* Vagues et Courant : rangés dans la barre Météo, plus de bouton séparé à droite */
+#wave-toggle, #cur-toggle { display: none !important; }
