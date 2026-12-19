@@ -2306,8 +2306,8 @@
   const RAINC = [[0, [159, 216, 245, 0]], [0.09, [159, 216, 245, 0]], [0.1, [159, 216, 245, 130]], [0.5, [79, 179, 234, 165]], [1, [30, 120, 210, 180]], [2, [51, 67, 168, 190]], [5, [142, 36, 170, 200]], [10, [216, 27, 96, 210]]];
   const scol = (S, v) => { if (v <= S[0][0]) return S[0][1]; for (let i = 1; i < S.length; i++) if (v <= S[i][0]) { const [x0, c0] = S[i - 1], [x1, c1] = S[i], f = (v - x0) / (x1 - x0); return c0.map((c, k) => c + (c1[k] - c) * f); } return S[S.length - 1][1]; };
   // Pluie et pression : grille plus lâche, terre comprise (les isobares et la pluie ne s'arrêtent pas à la côte)
-  async function wxXLoad() {
-    if (!wxOn || !wind || (wxLay !== 'pluie' && wxLay !== 'pres')) return;
+  async function wxXLoad(force) {
+    if (!wxOn || !wind || (!force && wxLay !== 'pluie' && wxLay !== 'pres')) return;
     if (wxX && wxX.wt0 === wind.t0 && wxX.bb === wind.bb && wxX.model === model) return;
     const seq = ++wxXSeq, W = wind, bb = W.bb, M = MODELS.find(x => x.id === model) || {};
     const span = Math.max(bb.n - bb.s, bb.e - bb.w), step = Math.max(0.25, Math.ceil((span / 10) * 4) / 4);
@@ -2467,6 +2467,83 @@
     wxLayDraw(); wxXLoad();
   }));
   el('wave-toggle').addEventListener('click', () => { if (wxOn && showWaves && (wxLay === 'raf' || wxLay === 'pluie')) { wxLay = 'vent'; wxLayDraw(); } });
+  // ---------- Export GRIB (édition 1) : vent 10 m, rafales et pression de la zone affichée, lisible par OpenCPN, qtVlm, XyGrib… ----------
+  function ibmFloat(x) { // nombre flottant IBM (4 octets), arrondi vers le bas pour que la référence reste ≤ au minimum
+    const b = new Uint8Array(4); if (x === 0) return b;
+    let sgn = 0; if (x < 0) { sgn = 128; x = -x; }
+    let e = 64; while (x >= 1) { x /= 16; e++; } while (x < 1 / 16) { x *= 16; e--; }
+    let m = sgn ? Math.ceil(x * 16777216) : Math.floor(x * 16777216); if (m >= 16777216) { m = Math.floor(m / 16); e++; }
+    b[0] = sgn | e; b[1] = (m >> 16) & 255; b[2] = (m >> 8) & 255; b[3] = m & 255; return b;
+  }
+  function grib1Msg(f) {
+    const { nx, ny, la0, lo0, step, vals, D } = f, n = nx * ny;
+    const s16 = v => [(v < 0 ? 0x80 : 0) | ((Math.abs(v) >> 8) & 0x7f), Math.abs(v) & 255];
+    const s24 = v => { const a = Math.abs(Math.round(v)); return [(v < 0 ? 0x80 : 0) | ((a >> 16) & 0x7f), (a >> 8) & 255, a & 255]; };
+    const u24 = v => [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    const r = f.ref, P = f.P1, yr = r.getUTCFullYear();
+    let hasMiss = false; for (let i = 0; i < n; i++) if (Number.isNaN(vals[i])) { hasMiss = true; break; }
+    const pds = [0, 0, 28, 2, 7, 255, 255, hasMiss ? 0xC0 : 0x80, f.param, f.ltype, (f.level >> 8) & 255, f.level & 255,
+      ((yr - 1) % 100) + 1, r.getUTCMonth() + 1, r.getUTCDate(), r.getUTCHours(), r.getUTCMinutes(), 1,
+      f.tr === 4 ? f.P1 : P > 255 ? (P >> 8) & 255 : P, f.tr === 4 ? f.P2 : P > 255 ? P & 255 : 0, f.tr === 4 ? 4 : P > 255 ? 10 : 0, 0, 0, 0, Math.floor((yr - 1) / 100) + 1, 0, ...s16(D)];
+    const la1 = la0 + (ny - 1) * step, lo1 = lo0 + (nx - 1) * step, md = Math.round(step * 1000);
+    const gds = [0, 0, 32, 0, 255, 0, (nx >> 8) & 255, nx & 255, (ny >> 8) & 255, ny & 255, ...s24(la0 * 1000), ...s24(lo0 * 1000), 0x80,
+      ...s24(la1 * 1000), ...s24(lo1 * 1000), (md >> 8) & 255, md & 255, (md >> 8) & 255, md & 255, 0x40, 0, 0, 0, 0];
+    let bms = [];
+    if (hasMiss) {
+      const nb = Math.ceil(n / 8); let len = 6 + nb; if (len % 2) len++;
+      bms = new Array(len).fill(0); bms[0] = (len >> 16) & 255; bms[1] = (len >> 8) & 255; bms[2] = len & 255; bms[3] = len * 8 - 48 - n;
+      for (let i = 0; i < n; i++) if (!Number.isNaN(vals[i])) bms[6 + (i >> 3)] |= 128 >> (i & 7);
+    }
+    const sc = Math.pow(10, D), X = []; let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < n; i++) { const v = vals[i]; if (Number.isNaN(v)) continue; const q = Math.round(v * sc); X.push(q); if (q < mn) mn = q; if (q > mx) mx = q; }
+    if (!X.length) { mn = mx = 0; }
+    const nbits = Math.max(1, Math.ceil(Math.log2(mx - mn + 1))), ref = ibmFloat(mn);
+    const dataBytes = Math.ceil(X.length * nbits / 8); let blen = 11 + dataBytes; if (blen % 2) blen++;
+    const bds = new Uint8Array(blen); bds.set(u24(blen), 0); bds[3] = (blen * 8 - 88 - X.length * nbits) & 15; bds[4] = 0; bds[5] = 0; bds.set(ref, 6); bds[10] = nbits;
+    let bit = 88; for (const q of X) { const v = q - mn; for (let k = nbits - 1; k >= 0; k--) { if ((v >> k) & 1) bds[bit >> 3] |= 128 >> (bit & 7); bit++; } }
+    const tot = 8 + 28 + 32 + bms.length + blen + 4, out = new Uint8Array(tot);
+    out.set([71, 82, 73, 66, ...u24(tot), 1], 0); let o = 8;
+    out.set(pds, o); o += 28; out.set(gds, o); o += 32; if (bms.length) { out.set(bms, o); o += bms.length; }
+    out.set(bds, o); o += blen; out.set([55, 55, 55, 55], o); return out;
+  }
+  async function exportGrib() {
+    const b = el('wx-grib'); if (!wind || !wxOn) return;
+    if (NATIVE_APP) { wxInfo("Export GRIB : ouvre routage.pplx.app dans Chrome (pas encore possible dans l'application).", true); return; }
+    b.disabled = true; b.innerHTML = 'Export…<small>GRIB</small>';
+    try {
+      await wxXLoad(true);
+      const W = wind, msgs = [], KN = 1.943844;
+      const ref = new Date(W.t0), n = W.nx * W.ny;
+      for (let t = 0; t < W.nt; t++) {
+        const U = new Float32Array(n), V = new Float32Array(n), G = new Float32Array(n), o0 = t * n;
+        for (let i = 0; i < n; i++) { U[i] = W.u[o0 + i] / KN; V[i] = W.v[o0 + i] / KN; G[i] = W.g ? W.g[o0 + i] / KN : NaN; }
+        const base = { nx: W.nx, ny: W.ny, la0: W.lats[0], lo0: W.lons[0], step: W.step, ref, P1: t, ltype: 105, level: 10, D: 1 };
+        msgs.push(grib1Msg({ ...base, param: 33, vals: U }), grib1Msg({ ...base, param: 34, vals: V }));
+        if (W.g) msgs.push(grib1Msg({ ...base, param: 180, ltype: 1, level: 0, vals: G })); // rafales comme dans les GRIB GFS
+      }
+      const X = wxX && wxX.wt0 === W.t0 && wxX.model === model ? wxX : null;
+      if (X) {
+        const m = X.nx * X.ny;
+        for (let t = 0; t < W.nt; t++) {
+          const tX = Math.round((W.t0 + t * 3.6e6 - X.t0) / 3.6e6); if (tX < 0 || tX >= X.nt) continue;
+          const Pa = new Float32Array(m); for (let i = 0; i < m; i++) Pa[i] = X.ps[tX * m + i] * 100;
+          const Rn = new Float32Array(m); for (let i = 0; i < m; i++) Rn[i] = X.pr[tX * m + i];
+          const base = { nx: X.nx, ny: X.ny, la0: X.lats[0], lo0: X.lons[0], step: X.step, ref, P1: t, D: 0 };
+          msgs.push(grib1Msg({ ...base, param: 2, ltype: 102, level: 0, vals: Pa }));
+          if (t >= 1 && t <= 255) msgs.push(grib1Msg({ ...base, param: 61, ltype: 1, level: 0, D: 1, tr: 4, P1: t - 1, P2: t, vals: Rn })); // pluie de l'heure écoulée
+        }
+      }
+      const z = v => String(v).padStart(2, '0'), d = new Date();
+      const fname = `routage_${model.replace(/[^a-z0-9]+/gi, '_')}_${z(ref.getDate())}${z(ref.getMonth() + 1)}_${z(ref.getHours())}h_export-${z(d.getHours())}h${z(d.getMinutes())}m${z(d.getSeconds())}.grb`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(msgs, { type: 'application/octet-stream' })); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      b.innerHTML = 'Exporté<small>GRIB</small>';
+    } catch (e) { b.innerHTML = 'Échec<small>GRIB</small>'; }
+    b.disabled = false; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { b.innerHTML = 'Exporter<small>GRIB</small>'; }, 3000);
+  }
+  const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  el('wx-grib').addEventListener('click', exportGrib);
   function wxClose(keep) {
     wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx'); wxLayClear();
     el('wx-btn').setAttribute('aria-pressed', 'false');
@@ -4121,7 +4198,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=218`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=219`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
