@@ -8,6 +8,9 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.ActivityCallback;
+import androidx.activity.result.ActivityResult;
+import android.app.Activity;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -103,6 +106,32 @@ public class GpxPlugin extends Plugin {
             if (uri == null) { call.reject("Enregistrement impossible"); return; }
             try (OutputStream o = getContext().getContentResolver().openOutputStream(uri)) { o.write(data); }
             JSObject r = new JSObject(); r.put("ok", true); r.put("name", name); call.resolve(r);
+        } catch (Exception e) {
+            call.reject("Enregistrement impossible : " + e.getMessage());
+        }
+    }
+
+    // Fenêtre « Enregistrer sous » d'Android : l'utilisateur choisit le dossier et le nom
+    @PluginMethod
+    public void saveAs(PluginCall call) {
+        String name = call.getString("name", "meteo.grb");
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(call.getString("mime", "application/octet-stream"));
+        i.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(call, i, "saveAsResult");
+    }
+
+    @ActivityCallback
+    private void saveAsResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            JSObject r = new JSObject(); r.put("cancelled", true); call.resolve(r); return;
+        }
+        try {
+            byte[] data = Base64.decode(call.getString("b64", ""), Base64.DEFAULT);
+            try (OutputStream o = getContext().getContentResolver().openOutputStream(result.getData().getData(), "wt")) { o.write(data); }
+            JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
         } catch (Exception e) {
             call.reject("Enregistrement impossible : " + e.getMessage());
         }

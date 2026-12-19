@@ -2562,10 +2562,18 @@
         let bin = ''; for (let i = 0; i < all.length; i += 0x8000) bin += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
         const P = window.Capacitor.Plugins && window.Capacitor.Plugins.GpxOpen;
         const call = (m, o) => (P && P[m] ? P[m](o) : window.Capacitor.nativePromise('GpxOpen', m, o));
+        try { const r = await call('saveAs', { name: fname, b64: btoa(bin) }); b.innerHTML = r && r.cancelled ? 'Exporter<small>GRIB</small>' : 'Exporté<small>GRIB</small>'; b.disabled = false; return; } catch (e) { /* appli plus ancienne */ }
         try { await call('saveDownload', { name: fname, b64: btoa(bin) }); b.innerHTML = 'Exporté<small>GRIB</small>'; b.disabled = false; return; } catch (e) { /* ancienne appli : partage */ }
         try { await (P ? P.openBin({ name: fname, b64: btoa(bin), mime: 'application/octet-stream' }) : window.Capacitor.nativePromise('GpxOpen', 'openBin', { name: fname, b64: btoa(bin), mime: 'application/octet-stream' })); b.innerHTML = 'Exporté<small>GRIB</small>'; }
         catch (e) { wxInfo("Export GRIB : installe la nouvelle version de l'application, ou passe par Chrome.", true); b.innerHTML = 'Exporter<small>GRIB</small>'; }
         b.disabled = false; return;
+      }
+      if (window.showSaveFilePicker) { // PC : fenêtre « Enregistrer sous »
+        try {
+          const h = await window.showSaveFilePicker({ suggestedName: fname, types: [{ description: 'GRIB', accept: { 'application/octet-stream': ['.grb'] } }] });
+          const w = await h.createWritable(); await w.write(new Blob(msgs)); await w.close();
+          b.innerHTML = 'Exporté<small>GRIB</small>'; b.disabled = false; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { b.innerHTML = 'Exporter<small>GRIB</small>'; }, 3000); return;
+        } catch (e) { if (e && e.name === 'AbortError') { b.innerHTML = 'Exporter<small>GRIB</small>'; b.disabled = false; return; } }
       }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(msgs, { type: 'application/octet-stream' })); a.download = fname;
@@ -4231,7 +4239,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=223`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=224`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
