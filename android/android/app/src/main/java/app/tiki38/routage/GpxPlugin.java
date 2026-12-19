@@ -8,8 +8,6 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.ActivityCallback;
-import androidx.activity.result.ActivityResult;
 import android.app.Activity;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,7 +20,7 @@ import android.provider.MediaStore;
 import java.io.OutputStream;
 
 // « Ouvrir avec » : écrit le GPX dans le cache et propose Navionics, TZ iBoat, etc.
-@CapacitorPlugin(name = "GpxOpen")
+@CapacitorPlugin(name = "GpxOpen", requestCodes = { 4711 })
 public class GpxPlugin extends Plugin {
     @PluginMethod
     public void open(PluginCall call) {
@@ -112,29 +110,45 @@ public class GpxPlugin extends Plugin {
     }
 
     // Fenêtre « Enregistrer sous » d'Android : l'utilisateur choisit le dossier et le nom
+    private static final int SAVE_AS = 4711;
+    private byte[] pendingSave = null;
+
     @PluginMethod
     public void saveAs(PluginCall call) {
-        String name = call.getString("name", "meteo.grb");
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType(call.getString("mime", "application/octet-stream"));
-        i.putExtra(Intent.EXTRA_TITLE, name);
-        startActivityForResult(call, i, "saveAsResult");
+        final String name = call.getString("name", "meteo.grb");
+        try { pendingSave = Base64.decode(call.getString("b64", ""), Base64.DEFAULT); }
+        catch (Exception e) { call.reject("Données illisibles"); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/octet-stream");
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                getActivity().startActivityForResult(i, SAVE_AS);
+                JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+            } catch (Exception e) {
+                toast("Enregistrer sous impossible : " + e.getMessage());
+                call.reject("Enregistrer sous impossible");
+            }
+        });
     }
 
-    @ActivityCallback
-    private void saveAsResult(PluginCall call, ActivityResult result) {
-        if (call == null) return;
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
-            JSObject r = new JSObject(); r.put("cancelled", true); call.resolve(r); return;
-        }
-        try {
-            byte[] data = Base64.decode(call.getString("b64", ""), Base64.DEFAULT);
-            try (OutputStream o = getContext().getContentResolver().openOutputStream(result.getData().getData(), "wt")) { o.write(data); }
-            JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
+    @Override
+    protected void handleOnActivityResult(int requestCode, int resultCode, Intent data) {
+        super.handleOnActivityResult(requestCode, resultCode, data);
+        if (requestCode != SAVE_AS) return;
+        byte[] d = pendingSave; pendingSave = null;
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || d == null) return;
+        try (OutputStream o = getContext().getContentResolver().openOutputStream(data.getData(), "w")) {
+            o.write(d);
+            toast("GRIB enregistré");
         } catch (Exception e) {
-            call.reject("Enregistrement impossible : " + e.getMessage());
+            toast("GRIB non enregistré : " + e.getMessage());
         }
+    }
+
+    private void toast(final String m) {
+        getActivity().runOnUiThread(() -> android.widget.Toast.makeText(getContext(), m, android.widget.Toast.LENGTH_LONG).show());
     }
 
     // Appli installée ? (OpenCPN)

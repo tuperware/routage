@@ -2563,8 +2563,7 @@
         const P = window.Capacitor.Plugins && window.Capacitor.Plugins.GpxOpen;
         const call = (m, o) => (P && P[m] ? P[m](o) : window.Capacitor.nativePromise('GpxOpen', m, o));
         try {
-          const r = await call('saveAs', { name: fname, b64: btoa(bin) }); b.disabled = false;
-          if (r && r.cancelled) { b.innerHTML = 'Exporter<small>GRIB</small>'; return; }
+          await call('saveAs', { name: fname, b64: btoa(bin) }); b.disabled = false;
           b.innerHTML = 'Exporté<small>GRIB</small>';
           try { const h = await call('hasApp', { pkg: 'org.opencpn.opencpn' }); if (h && h.ok) { b.innerHTML = 'Ouvrir<small>OpenCPN</small>'; b.dataset.ocpn = '1'; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { delete b.dataset.ocpn; b.innerHTML = 'Exporter<small>GRIB</small>'; }, 20000); } } catch (e) { /* appli 2.3 */ }
           return;
@@ -2589,6 +2588,10 @@
     b.disabled = false; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { b.innerHTML = 'Exporter<small>GRIB</small>'; }, 3000);
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=226'.slice(2);
+    if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
+  }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
     const b = el('wx-grib');
     if (b.dataset.ocpn) { // après l'export : ouvrir OpenCPN
@@ -4255,7 +4258,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=225`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=226`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
