@@ -2246,10 +2246,23 @@
     if (!wind) return;
     const h = Number(el('wx-range').value);
     const t = wxFmt.format(new Date(wind.t0 + h * 3.6e6)); wxInfo(t.charAt(0).toUpperCase() + t.slice(1) + (h === Number(el('wx-range').min) ? ' · maintenant' : ''));
-    drawWindMap(h); wavesKey = ''; drawWaves(h); wxLayDraw(h);
+    drawWindMap(h); wavesKey = ''; drawWaves(h); wxLayDraw(h); wxFineSync();
   }
+  // AROME : avertir quand la vue est trop large pour la maille la plus fine (0,1°)
+  function wxFineSync() {
+    const f = el('wx-fine'), M = MODELS.find(x => x.id === model) || {};
+    const show = wxOn && M.fine && wind && wind.step > 0.1 + 1e-9;
+    f.hidden = !show; if (show) f.textContent = `AROME : maille de ${nf1.format(wind.step)}° à ce zoom. Touchez pour zoomer à 0,1°`;
+  }
+  el('wx-fine').addEventListener('click', () => {
+    const b = map.getBounds(), sp = 1.5 * Math.max(b.getNorth() - b.getSouth(), b.getEast() - b.getWest());
+    el('wx-fine').hidden = true;
+    map.once('moveend', () => { clearTimeout(wxT); wxT = setTimeout(wxLoad, 300); });
+    map.easeTo({ zoom: map.getZoom() + Math.log2(sp / 1.4) + 0.03, duration: 600 });
+  });
   async function wxLoad() {
     const seq = ++wxSeq, M = MODELS.find(x => x.id === model), bb = wxBox();
+    el('wx-fine').hidden = true;
     el('wx-range').disabled = true;
     const c = map.getCenter();
     if (M.area && (c.lat < M.area.s || c.lat > M.area.n || c.lng < M.area.w || c.lng > M.area.e)) {
@@ -2589,7 +2602,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=226'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=227'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -2603,6 +2616,7 @@
     exportGrib();
   });
   function wxClose(keep) {
+    el('wx-fine').hidden = true;
     { const g = el('wx-grib'); if (g && g.dataset.ocpn) { delete g.dataset.ocpn; g.innerHTML = 'Exporter<small>GRIB</small>'; } }
     wxLay = 'vent'; wxLaySync();
     wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx'); wxLayClear();
@@ -4258,7 +4272,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=226`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=227`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

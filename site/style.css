@@ -734,3 +734,7 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
 
 /* Vagues et Courant : rangés dans la barre Météo, plus de bouton séparé à droite */
 #wave-toggle, #cur-toggle { display: none !important; }
+
+/* AROME : zoom trop large pour la maille la plus fine */
+.wx-fine { display: block; width: 100%; margin: 2px 0 4px; padding: 8px 10px; min-height: 40px; border: 1.5px solid #e08a1e; border-radius: 10px; background: #fff6e8; color: #8a4a00; font: inherit; font-size: var(--text-sm, 14px); font-weight: 600; text-align: left; cursor: pointer; }
+.wx-fine[hidden] { display: none; }

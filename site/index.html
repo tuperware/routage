@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=226" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=226">
+<link href="style.css?v=227" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=227">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=226">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=227">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -115,6 +115,7 @@
   <div class="wx-head"><select id="wx-model" aria-label="Modèle météo"></select><button type="button" class="wx-close wx-grib" id="wx-grib" aria-label="Exporter le GRIB">Exporter<small>GRIB</small></button><button type="button" class="wx-close" id="wx-close" aria-label="Fermer la météo">Fermer</button></div>
   <div class="wx-lay" id="wx-lay" role="group" aria-label="Couche météo"><button type="button" data-v="vent" aria-pressed="true">Vent</button><button type="button" data-v="raf" aria-pressed="false">Rafales</button><button type="button" data-v="pluie" aria-pressed="false">Pluie</button><button type="button" data-v="pres" aria-pressed="false">Pression</button><button type="button" data-v="vag" aria-pressed="false">Vagues</button><button type="button" data-v="cour" aria-pressed="false">Courant</button></div>
   <div class="wx-time" id="wx-time" role="status" aria-live="polite">–</div>
+  <button type="button" class="wx-fine" id="wx-fine" hidden></button>
   <div class="scrub-row">
     <button type="button" class="navbtn playbtn" id="wx-play" aria-label="Lecture" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12.5-7.5z" fill="currentColor"/><path class="i-pause" d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg></button>
     <button type="button" class="navbtn" id="wx-prev" aria-label="Heure précédente">&#8249;</button>
@@ -380,8 +381,8 @@
 </aside>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=226"></script>
-<script src="reefs.js?v=226"></script>
+<script src="polar.js?v=227"></script>
+<script src="reefs.js?v=227"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -395,6 +396,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=226"></script>
+<script src="app.js?v=227"></script>
 </body>
 </html>
