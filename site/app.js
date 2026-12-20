@@ -2616,7 +2616,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=232'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=233'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -2862,6 +2862,10 @@
   el('ruler-close').addEventListener('click', () => rulerSet(false));
   // Bouton Carte marine : mémorisé dans un cookie
   // Choix de la carte (Balises ou SHOM) mémorisé dans un cookie ; la carte reste éteinte à l'ouverture
+  const CM_W = [['sea', 'Seamap', 'Fonds et feux', 'SM'], ['osm', 'Balises', 'OpenSeaMap', 'OSM']];
+  const CM_EU = [['shom', 'France', 'SHOM', 'FR'], ['ihm', 'Espagne', 'IHM', 'ES'], ['por', 'Portugal', 'IH', 'PT'], ['cro', 'Croatie', 'HHI', 'HR'], ['nor', 'Norvège', 'Kartverket', 'NO'], ['swe', 'Suède', 'Sjöfartsverket', 'SE'], ['fin', 'Finlande', 'Traficom', 'FI'], ['isl', 'Islande', 'LHG', 'IS']];
+  const CM_AM = [['can', 'Canada', 'SHC', 'CA'], ['noaa', 'États-Unis', 'NOAA', 'US'], ['bra', 'Brésil', 'DHN', 'BR']];
+  const CM_ALL = CM_W.concat(CM_EU, CM_AM);
   let chartSrc = 'sea'; // Seamap seul, fondu avec le relief
   // Choix automatique selon le centre de l'écran : SHOM en France, IHM en Espagne, Balises ailleurs
   const inB = (la, lo, a, b, c, d) => la >= a && la <= b && lo >= c && lo <= d;
@@ -2904,7 +2908,8 @@
     vis('relief-shade', !(on && chartSrc === 'sea')); // Seamap a déjà son propre relief des fonds
     el('chart-auto').setAttribute('aria-pressed', chartSrc0 === 'auto' ? 'true' : 'false');
     const pr = v => chartSrc0 !== 'auto' && chartSrc === v ? 'true' : 'false';
-    el('chart-pick').value = chartSrc0 === 'auto' ? '' : chartSrc;
+    el('chart-pick').textContent = chartSrc0 === 'auto' ? 'Autres cartes' : (CM_ALL.find(x => x[0] === chartSrc) || [, 'Autres cartes'])[1];
+    document.querySelectorAll('#cm-list .cm-it').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === chartSrc0 ? 'true' : 'false'));
     el('chart-pick').setAttribute('aria-pressed', chartSrc0 === 'auto' ? 'false' : 'true');
     el('chart-title').textContent = (chartSrc0 === 'auto' ? 'Auto · ' : '') + { ihm: 'Carte marine IHM, côtes d\u2019Espagne', noaa: 'Carte marine NOAA, États-Unis', bra: 'Carta náutica DHN, Brésil', nor: 'Sjøkart Kartverket, Norvège', fin: 'Merikartta Traficom, Finlande', isl: 'Sjókort LHG, Islande', por: 'Carta náutica IH, Portugal', cro: 'Male karte HHI, Croatie', can: 'Carte marine SHC, Canada', swe: 'Sjökort Sjöfartsverket, Suède', shom: 'Carte littorale SHOM-IGN (Géoportail), côtes de France', sea: 'Fonds, balises et feux (Seamap)', osm: 'Balises et feux OpenSeaMap, sondes EMODnet (50 m et plus)' }[chartSrc];
     el('chart-warn').textContent = chartSrc === 'cro' ? 'Petites cartes HHI de 2019 : non valables pour la navigation' : chartSrc === 'ihm' ? 'Selon l\u2019IHM : non valable pour la navigation' : ['noaa', 'bra', 'nor', 'fin', 'isl', 'swe', 'por', 'can'].includes(chartSrc) ? 'Carte officielle gratuite : non valable pour la navigation' : chartSrc === 'shom' ? 'Mise à jour non garantie : ne pas utiliser pour naviguer' : 'Non officielle : ne remplace pas les cartes du SHOM';
@@ -2914,7 +2919,17 @@
   }
   const chartPick = v => { chartSrc = v; try { document.cookie = `tiki_chartsrc=${v}; Max-Age=31536000; Path=/; Secure; SameSite=Lax`; } catch (e) {} chartSet(true); };
   el('chart-auto').addEventListener('click', () => chartPick('auto'));
-  el('chart-pick').addEventListener('change', e => { if (e.target.value) chartPick(e.target.value); });
+  (function () {
+    const grp = (t, items) => '<div class="cm-grp">' + t + '</div><div class="cm-grid">' + items.map(([v, n, src, b]) =>
+      `<button type="button" class="cm-it" data-v="${v}" aria-pressed="false"><span class="cm-b">${b}</span><span class="cm-t"><b>${n}</b><small>${src}</small></span></button>`).join('') + '</div>';
+    el('cm-list').innerHTML = grp('Partout', [['auto', 'Auto', 'Selon le lieu', 'A']].concat(CM_W)) + grp('Europe', CM_EU) + grp('Amériques', CM_AM);
+    const close = () => { el('chart-menu').hidden = true; };
+    el('chart-pick').addEventListener('click', () => { chartSet(true); el('chart-menu').hidden = false; });
+    el('cm-x').addEventListener('click', close);
+    el('chart-menu').addEventListener('click', e => { if (e.target === el('chart-menu')) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el('chart-menu').hidden) close(); });
+    el('cm-list').addEventListener('click', e => { const b = e.target.closest('.cm-it'); if (!b) return; chartPick(b.dataset.v); close(); });
+  })();
   map.on('moveend', () => { if (chartOn && chartSrc === 'auto' && autoSrc() !== chartEff) chartSet(true); });
   el('chart-btn').addEventListener('click', () => chartSet(!chartOn));
   if (chartOn) chartSet(true);
@@ -4292,7 +4307,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=232`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=233`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -644,7 +644,7 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
   .chart-scale .chart-txt { flex-basis: 100%; padding-left: 4px; }
   .chart-seg button { min-width: 0; padding: 0 9px; }
 }
-#chart-pick { min-height: 40px; padding: 0 28px 0 10px; border: 0; border-radius: 6px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2323415f' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center; color: #23415f; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
+#chart-pick { min-height: 40px; padding: 0 28px 0 10px; border: 0; border-radius: 6px; white-space: nowrap; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2323415f' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center; color: #23415f; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
 #chart-pick[aria-pressed="true"] { background-color: #fff; color: #0b3a5c; box-shadow: 0 1px 3px rgba(22,36,58,.25); }
 #book tr.manv td { background: #fff3e0; color: #8a4b0f; font-size: 13px; padding-top: 4px; padding-bottom: 4px; text-align: left; }
 #book tr.manv b { color: #b45309; }
@@ -738,3 +738,24 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
 /* AROME : zoom trop large pour la maille la plus fine */
 .wx-fine { display: block; width: 100%; margin: 2px 0 4px; padding: 8px 10px; min-height: 40px; border: 1.5px solid #e08a1e; border-radius: 10px; background: #fff6e8; color: #8a4a00; font: inherit; font-size: var(--text-sm, 14px); font-weight: 600; text-align: left; cursor: pointer; }
 .wx-fine[hidden] { display: none; }
+
+/* Menu des cartes marines */
+.cm-back { position: fixed; inset: 0; z-index: 70; background: rgba(10, 20, 36, .38); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.cm-back[hidden] { display: none; }
+.cm-sheet { background: var(--surface); border-radius: 18px; width: min(520px, 100%); max-height: 88vh; overflow: auto; padding: 14px 14px 16px; box-shadow: 0 14px 44px rgba(0,0,0,.28); }
+.cm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cm-head h2 { margin: 0; font-size: 19px; color: var(--ink); }
+.cm-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ece7dc; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.cm-grp { margin: 12px 2px 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cm-it { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; font: inherit; color: var(--ink); cursor: pointer; position: relative; }
+.cm-it:hover { border-color: #9fb8cc; }
+.cm-it .cm-b { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #e5eef5; color: var(--sea); font-weight: 700; font-size: 13px; letter-spacing: .02em; }
+.cm-it .cm-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.cm-it .cm-t b { font-size: 15px; font-weight: 600; }
+.cm-it .cm-t small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-it[aria-pressed="true"] { border: 2px solid var(--sea); background: #eef5fa; padding: 7px 9px; }
+.cm-it[aria-pressed="true"] .cm-b { background: var(--sea); color: #fff; }
+.cm-it[aria-pressed="true"]::after { content: ""; position: absolute; top: 7px; right: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--sea) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
+.cm-auto { width: 100%; margin-top: 8px; }
+@media (max-width: 400px) { .cm-grid { grid-template-columns: 1fr 1fr; } .cm-it .cm-t b { font-size: 14px; } }
