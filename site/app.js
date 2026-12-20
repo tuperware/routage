@@ -928,6 +928,7 @@
     const t = String(reason);
     if (/daily/i.test(t)) { omLimited = true; return 'Limite gratuite d\u2019Open-Meteo atteinte pour aujourd\u2019hui sur cette connexion (10 000 points météo par jour, partagés avec les autres utilisateurs du même réseau). Réessayez demain, ou changez de connexion : Wi-Fi au lieu de 4G, ou l\u2019inverse.'; }
     if (/hour/i.test(t)) { omLimited = true; return 'Limite gratuite d\u2019Open-Meteo atteinte pour cette heure sur cette connexion. Réessayez dans une heure, ou changez de connexion (Wi-Fi ou 4G).'; }
+    if (/no data/i.test(t)) return 'Ce modèle ne couvre pas cette zone. Zoomez vers la France ou choisissez un autre modèle.';
     if (/minut/i.test(t) || status === 429) { omLimited = true; return 'Trop de demandes météo en une minute. Attendez une minute puis touchez à nouveau « Calculer la route ».'; }
     return t || `Open-Meteo ${status}`;
   }
@@ -967,7 +968,9 @@
     for (let y = s0; y <= n0 + 1e-9; y += step) lats.push(+y.toFixed(3));
     for (let x = w0; x <= e0 + 1e-9; x += step) lons.push(+x.toFixed(3));
     const pts = [], keep = [];
-    lats.forEach(la => lons.forEach(lo => { const k = pts.length; pts.push([la, lo]); if (!inland(la, lo, step)) keep.push(k); }));
+    const A = M.area, inArea = (la, lo) => !A || (la >= A.s && la <= A.n && lo >= A.w && lo <= A.e); // modèle régional (AROME) : rien hors de sa zone
+    lats.forEach(la => lons.forEach(lo => { const k = pts.length; pts.push([la, lo]); if (inArea(la, lo) && !inland(la, lo, step)) keep.push(k); }));
+    if (A && !keep.length) throw new Error(`${M.name} ne couvre pas cette zone. Zoomez vers la France ou choisissez un autre modèle.`);
     const chunks = [];
     for (let i = 0; i < keep.length; i += 80) chunks.push(keep.slice(i, i + 80).map(k => pts[k]));
 
@@ -2328,21 +2331,23 @@
     for (let y = Math.floor(bb.s / step) * step; y <= Math.ceil(bb.n / step) * step + 1e-9; y += step) lats.push(+y.toFixed(3));
     for (let x = Math.floor(bb.w / step) * step; x <= Math.ceil(bb.e / step) * step + 1e-9; x += step) lons.push(+x.toFixed(3));
     const pts = []; lats.forEach(la => lons.forEach(lo => pts.push([la, lo])));
-    const chunks = []; for (let i = 0; i < pts.length; i += 80) chunks.push(pts.slice(i, i + 80));
+    const A = M.area, idx = pts.map((p, k) => k).filter(k => !A || (pts[k][0] >= A.s && pts[k][0] <= A.n && pts[k][1] >= A.w && pts[k][1] <= A.e));
+    const chunks = []; for (let i = 0; i < idx.length; i += 80) chunks.push(idx.slice(i, i + 80));
     wxInfoX('Chargement\u2026');
     try {
       const res = [];
       for (const c of chunks) {
         const url = 'https://api.open-meteo.com/v1/forecast'
-          + `?latitude=${c.map(p => clampLat(p[0])).join(',')}&longitude=${c.map(p => wrapLon(p[1])).join(',')}`
+          + `?latitude=${c.map(k => clampLat(pts[k][0])).join(',')}&longitude=${c.map(k => wrapLon(pts[k][1])).join(',')}`
           + `&hourly=precipitation,pressure_msl&models=${model}&forecast_days=${M.days || 7}&timezone=UTC`;
-        const j = await omJson(url); res.push(...(Array.isArray(j) ? j : [j]));
+        const j = await omJson(url); (Array.isArray(j) ? j : [j]).forEach((l, i) => { res[c[i]] = l; });
         if (seq !== wxXSeq || !wxOn) return;
       }
-      const nt = res[0].hourly.time.length, nx = lons.length, ny = lats.length;
+      const r0 = res.find(Boolean); if (!r0) throw new Error('vide');
+      const nt = r0.hourly.time.length, nx = lons.length, ny = lats.length;
       const pr = new Float32Array(nt * ny * nx), ps = new Float32Array(nt * ny * nx);
-      res.forEach((l, k) => { const iy = Math.floor(k / nx), ix = k % nx; for (let t = 0; t < nt; t++) { const o = (t * ny + iy) * nx + ix; const a1 = l.hourly.precipitation[t], b1 = l.hourly.pressure_msl[t]; pr[o] = a1 == null ? NaN : a1; ps[o] = b1 == null ? NaN : b1; } });
-      wxX = { lats, lons, step, nx, ny, nt, t0: Date.parse(res[0].hourly.time[0] + 'Z'), pr, ps, wt0: W.t0, bb: W.bb, model };
+      pts.forEach((p, k) => { const l = res[k] || { hourly: { precipitation: [], pressure_msl: [] } }; const iy = Math.floor(k / nx), ix = k % nx; for (let t = 0; t < nt; t++) { const o = (t * ny + iy) * nx + ix; const a1 = l.hourly.precipitation[t], b1 = l.hourly.pressure_msl[t]; pr[o] = a1 == null ? NaN : a1; ps[o] = b1 == null ? NaN : b1; } });
+      wxX = { lats, lons, step, nx, ny, nt, t0: Date.parse(r0.hourly.time[0] + 'Z'), pr, ps, wt0: W.t0, bb: W.bb, model };
       wxInfoX('');
       wxLayDraw(Number(el('wx-range').value));
     } catch (e) { if (seq === wxXSeq) wxInfoX('Pluie et pression indisponibles pour ce modèle.'); }
@@ -2602,7 +2607,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=227'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=228'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -4272,7 +4277,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=227`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=228`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
