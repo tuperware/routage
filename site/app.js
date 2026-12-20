@@ -1996,7 +1996,10 @@
     map.addSource('swe', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 17, bounds: [10.5, 55, 24.5, 66.2],
       tiles: ['https://geokatalog.sjofartsverket.se/MapService/wms.axd/Sjokort_TS?service=WMS&version=1.1.1&request=GetMap&layers=Sjokort&styles=&srs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256&format=image/png'],
       attribution: 'Sjökort © <a href="https://www.sjofartsverket.se" target="_blank">Sjöfartsverket</a>' });
-    ['noaa', 'bra', 'nor', 'fin', 'isl', 'swe'].forEach(id => map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' } }));
+    map.addSource('por', { type: 'raster', tileSize: 256, minzoom: 5, maxzoom: 18, bounds: [-32, 30, -6, 42.3],
+      tiles: ['https://enc.hidrografico.pt/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ENC&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&CSBOOL=2183&CSVALUE=,,,,,3'],
+      attribution: 'Carta náutica © <a href="https://www.hidrografico.pt" target="_blank">Instituto Hidrográfico</a>' });
+    ['noaa', 'bra', 'nor', 'fin', 'isl', 'swe', 'por'].forEach(id => map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' } }));
     map.addLayer({ id: 'emod', type: 'raster', source: 'emod', layout: { visibility: chartOn ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.9 } });
     map.addLayer({ id: 'seamark', type: 'raster', source: 'seamark', layout: { visibility: chartOn ? 'visible' : 'none' } });
     map.addSource('wind', { type: 'geojson', data: EMPTY });
@@ -2607,7 +2610,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=229'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=230'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -2860,6 +2863,7 @@
     const c = map.getCenter(), la = c.lat, lo = c.lng, z = map.getZoom();
     if (z < 6) return 'osm';
     const es = inB(la, lo, 35.95, 42.43, -5.65, 4.6) || inB(la, lo, 41.85, 43.9, -9.9, -1.78) || inB(la, lo, 36, 37.4, -7.4, -5.65) || inB(la, lo, 27.4, 29.6, -18.4, -13.2);
+    if (inB(la, lo, 36.8, 41.87, -11, -7.45) || inB(la, lo, 32.3, 33.3, -17.6, -16) || inB(la, lo, 36.7, 40, -31.6, -24.6)) return 'por';
     if (es) return 'ihm';
     if (inB(la, lo, 24, 49.5, -125, -66.5) || inB(la, lo, 51, 72, -180, -129) || inB(la, lo, 18.5, 23, -161, -154) || inB(la, lo, 17.5, 18.8, -68, -64.3) || inB(la, lo, 13, 15.5, 144.5, 146)) return 'noaa';
     if (inB(la, lo, 62.8, 67.6, -25.5, -12.5)) return 'isl';
@@ -2882,7 +2886,7 @@
     el('chart-btn').setAttribute('aria-pressed', on ? 'true' : 'false');
     el('chart-legend').hidden = !on;
     const vis = (id, v) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
-    vis('shom', on && chartSrc === 'shom'); ['ihm', 'noaa', 'bra', 'nor', 'fin', 'isl', 'swe'].forEach(id => vis(id, on && chartSrc === id));
+    vis('shom', on && chartSrc === 'shom'); ['ihm', 'noaa', 'bra', 'nor', 'fin', 'isl', 'swe', 'por'].forEach(id => vis(id, on && chartSrc === id));
     vis('emod', on && chartSrc === 'osm'); vis('seamark', on && chartSrc === 'osm');
     if (on && chartSrc === 'sea' && !seaIds) addSeamap();
     (seaIds || []).forEach(id => vis(id, on && chartSrc === 'sea'));
@@ -2891,8 +2895,8 @@
     const pr = v => chartSrc0 !== 'auto' && chartSrc === v ? 'true' : 'false';
     el('chart-pick').value = chartSrc0 === 'auto' ? '' : chartSrc;
     el('chart-pick').setAttribute('aria-pressed', chartSrc0 === 'auto' ? 'false' : 'true');
-    el('chart-title').textContent = (chartSrc0 === 'auto' ? 'Auto · ' : '') + { ihm: 'Carte marine IHM, côtes d\u2019Espagne', noaa: 'Carte marine NOAA, États-Unis', bra: 'Carta náutica DHN, Brésil', nor: 'Sjøkart Kartverket, Norvège', fin: 'Merikartta Traficom, Finlande', isl: 'Sjókort LHG, Islande', swe: 'Sjökort Sjöfartsverket, Suède', shom: 'Carte littorale SHOM-IGN (Géoportail), côtes de France', sea: 'Fonds, balises et feux (Seamap)', osm: 'Balises et feux OpenSeaMap, sondes EMODnet (50 m et plus)' }[chartSrc];
-    el('chart-warn').textContent = chartSrc === 'ihm' ? 'Selon l\u2019IHM : non valable pour la navigation' : ['noaa', 'bra', 'nor', 'fin', 'isl', 'swe'].includes(chartSrc) ? 'Carte officielle gratuite : non valable pour la navigation' : chartSrc === 'shom' ? 'Mise à jour non garantie : ne pas utiliser pour naviguer' : 'Non officielle : ne remplace pas les cartes du SHOM';
+    el('chart-title').textContent = (chartSrc0 === 'auto' ? 'Auto · ' : '') + { ihm: 'Carte marine IHM, côtes d\u2019Espagne', noaa: 'Carte marine NOAA, États-Unis', bra: 'Carta náutica DHN, Brésil', nor: 'Sjøkart Kartverket, Norvège', fin: 'Merikartta Traficom, Finlande', isl: 'Sjókort LHG, Islande', por: 'Carta náutica IH, Portugal', swe: 'Sjökort Sjöfartsverket, Suède', shom: 'Carte littorale SHOM-IGN (Géoportail), côtes de France', sea: 'Fonds, balises et feux (Seamap)', osm: 'Balises et feux OpenSeaMap, sondes EMODnet (50 m et plus)' }[chartSrc];
+    el('chart-warn').textContent = chartSrc === 'ihm' ? 'Selon l\u2019IHM : non valable pour la navigation' : ['noaa', 'bra', 'nor', 'fin', 'isl', 'swe', 'por'].includes(chartSrc) ? 'Carte officielle gratuite : non valable pour la navigation' : chartSrc === 'shom' ? 'Mise à jour non garantie : ne pas utiliser pour naviguer' : 'Non officielle : ne remplace pas les cartes du SHOM';
     const tt = on ? el('chart-title').textContent : ''; if (tt && tt !== chartTxt0) chartTxtShow(); chartTxt0 = tt;
     }
     try { document.cookie = 'tiki_chart=0; Max-Age=0; Path=/; Secure; SameSite=Lax'; } catch (e) {}
@@ -4277,7 +4281,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=229`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=230`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
