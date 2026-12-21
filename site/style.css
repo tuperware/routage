@@ -770,3 +770,32 @@ body.no-panel .panel { display: none; }
 .set-sheet .set-sum { margin: 0 2px 10px; color: var(--ink-2); font-size: var(--text-xs); }
 .set-sheet .set-close { width: 100%; min-height: 48px; margin-top: 8px; font: inherit; font-weight: 600; color: #fff; background: var(--sea); border: 0; border-radius: var(--radius); cursor: pointer; }
 @media (max-width: 720px) { .set-back { padding: 0; align-items: flex-end; } .set-sheet { border-radius: 18px 18px 0 0; max-height: 92vh; } }
+/* v237 : barre en trois groupes ; sur PC elle passe à gauche, collée au volet ; un seul panneau à la fois */
+.wave-fab { background: transparent; box-shadow: none; overflow: visible; gap: 8px; filter: drop-shadow(0 1px 3px rgba(22,36,58,.25)); }
+.fab-grp { display: grid; background: rgba(255,255,255,.96); border-radius: 14px; overflow: hidden; }
+.fab-grp:not(:has(.fab-btn:not([hidden]))) { display: none; }
+.wave-fab .fab-grp .fab-btn + .fab-btn { border-top: 1px solid #e6e2da; }
+@media (max-width: 720px) {
+  .wave-fab.folded .fab-grp:not(:has(.fab-fold)) { display: none; }
+  .wave-fab.folded .fab-grp { background: transparent; overflow: visible; }
+  .wave-fab.folded { filter: none; }
+}
+body.wx #route-btn, body.tide #route-btn { background: transparent; }
+@media (min-width: 721px) {
+  .wave-fab { top: 16px; left: 16px; right: auto; }
+  .panel { left: 82px; }
+  .wave-scale, .ruler-box, .tide-box, .wx-bar, .panel .result .scrub { left: 438px; }
+  .tide-box { right: 70px; }
+  .wx-bar, .panel .result .scrub { width: min(640px, calc(100vw - 510px)); }
+  body.no-panel .wave-scale, body.no-panel .ruler-box, body.no-panel .tide-box, body.no-panel .wx-bar,
+  body.wx .wave-scale, body.wx .ruler-box, body.wx .tide-box, body.wx .wx-bar,
+  body.tide .wave-scale, body.tide .ruler-box, body.tide .tide-box, body.tide .wx-bar { left: 82px; }
+  body.no-panel .wx-bar, body.wx .wx-bar { width: min(640px, calc(100vw - 160px)); }
+  body.wx .panel, body.tide .panel { display: none; }
+}
+@media (min-width: 721px) {
+  body:has(#result[data-tab="route"]:not([hidden])) .panel { width: min(600px, calc(100vw - 430px)); }
+  body:has(#result[data-tab="route"]:not([hidden])) .panel .result .scrub,
+  body:has(#result[data-tab="route"]:not([hidden])) .wave-scale { left: calc(min(600px, calc(100vw - 430px)) + 98px); }
+  body:has(#result[data-tab="route"]:not([hidden])) .panel .result .scrub { width: min(640px, calc(100vw - min(600px, calc(100vw - 430px)) - 130px)); }
+}

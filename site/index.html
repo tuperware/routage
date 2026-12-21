@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=236" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=236">
+<link href="style.css?v=237" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=237">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=236">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=237">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -144,6 +144,7 @@
 </div>
 <div class="gps-chip" id="gps-chip" hidden></div>
 <div class="wave-fab" id="wave-fab">
+  <div class="fab-grp">
   <button type="button" class="fab-btn fab-fold" id="fab-fold" aria-expanded="true" aria-label="Cacher les boutons">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Cacher</span>
@@ -155,14 +156,6 @@
   <button type="button" class="fab-btn" id="route-btn" aria-pressed="true" aria-label="Afficher le volet Routage">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.2 16.6C12 14 8 9.5 12.5 8.2l4.2-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 2.4"/></svg>
     <span>Routage</span>
-  </button>
-  <button type="button" class="fab-btn" id="ruler-btn" aria-pressed="false" aria-label="Mesurer distance et cap">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
-    <span>Mesure</span>
-  </button>
-  <button type="button" class="fab-btn" id="tide-btn" aria-pressed="false" aria-label="Courbe des marées">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 14c2.5-6 5.5-6 8 0s5.5 6 8 0 2.5-3 4-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 3v4M10 5l2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Marée</span>
   </button>
   <button type="button" class="fab-btn" id="wx-btn" aria-pressed="false" aria-label="Afficher la météo">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -176,10 +169,22 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 8h13M12 4l4 4-4 4M3 16h10M9 12l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Courant</span>
   </button>
+  <button type="button" class="fab-btn" id="tide-btn" aria-pressed="false" aria-label="Courbe des marées">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 14c2.5-6 5.5-6 8 0s5.5 6 8 0 2.5-3 4-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 3v4M10 5l2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Marée</span>
+  </button>
+  </div>
+  <div class="fab-grp">
   <button type="button" class="fab-btn" id="chart-btn" aria-pressed="false" aria-label="Afficher la carte marine">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v15M8 9h8M5 13a7 7 0 0 0 14 0M12 5a1.8 1.8 0 1 0 0-.01" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="3.8" r="1.8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
     <span>Carte</span>
   </button>
+  <button type="button" class="fab-btn" id="ruler-btn" aria-pressed="false" aria-label="Mesurer distance et cap">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span>Mesure</span>
+  </button>
+  </div>
+  <div class="fab-grp">
   <button type="button" class="fab-btn" id="trace-btn" aria-pressed="false" aria-label="Traces enregistrées">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
     <span>Traces</span>
@@ -192,6 +197,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     <span>Position</span>
   </button>
+  </div>
 
 </div>
 
@@ -388,8 +394,8 @@
 </aside>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=236"></script>
-<script src="reefs.js?v=236"></script>
+<script src="polar.js?v=237"></script>
+<script src="reefs.js?v=237"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -403,6 +409,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=236"></script>
+<script src="app.js?v=237"></script>
 </body>
 </html>
