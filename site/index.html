@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=234" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=234">
+<link href="style.css?v=235" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=235">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=234">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=235">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -44,6 +44,104 @@
     <div id="cm-list"></div>
   </div>
 </div>
+<div class="cm-back set-back" id="set-menu" hidden role="dialog" aria-modal="true" aria-labelledby="set-h">
+  <div class="cm-sheet set-sheet">
+    <div class="cm-head"><h2 id="set-h">Réglages bateau</h2><button type="button" class="cm-x" id="set-x" aria-label="Fermer">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <p class="set-sum" id="set-sum"></p>
+    <div class="set-body">
+      <div class="set-row col">
+        <span><b>Polaire d'origine</b></span>
+        <p class="pk-now" id="pk-now">Tiki 38 – Chargé</p>
+        <div class="seg pk pk3" id="o-pk" data-v="c"><span class="pk-h">Tiki 38</span><button type="button" data-v="c">Chargé</button><button type="button" data-v="l">Léger</button><span class="pk-h pk-xo">Autre bateau</span><button type="button" data-v="x" id="o-x-btn" class="pk-x pk-xo"></button></div>
+        <div class="px-row"><button type="button" class="btn" id="o-x-change">+ Autre bateau</button></div>
+        <div class="px-pick" id="o-x-pick" hidden><button type="button" class="btn" id="o-mono">Oceanis 43 essai</button><button type="button" class="btn" id="o-so42">Sun Odyssey 42.2 essai</button><button type="button" class="btn" id="o-x-file">Importer un fichier (.pol, .csv, .txt)</button></div>
+        <small class="pk-txt" id="o-pk-txt"></small>
+        <p class="px-msg" id="o-x-msg" role="status" aria-live="polite"></p>
+        <input type="file" id="o-file" accept=".pol,.csv,.txt,text/plain,text/csv" hidden>
+      </div>
+      <details class="set-row sub-fold" id="ico-fold">
+        <summary><span><b>Icône du bateau</b><small>Le bateau dessiné sur la route</small></span><span class="ico-cur"><i class="ico-pv" id="ico-cur-pv"></i><span id="ico-cur-txt">Wharram</span></span></summary>
+        <div class="seg ico" id="o-ico" data-v="t"><button type="button" data-v="t"><i class="ico-pv"></i>Wharram</button><button type="button" data-v="c"><i class="ico-pv"></i>Catamaran</button><button type="button" data-v="m"><i class="ico-pv"></i>Monocoque</button></div>
+      </details>
+      <div class="set-row col">
+        <span><b>Transformer la polaire</b><small>100 % = polaire d'origine</small></span>
+        <label class="slide"><span>Près <small>jusqu'à 60°</small></span><input type="range" id="o-cp" min="50" max="130" step="5" value="100"><output id="v-cp">100 %</output></label>
+        <label class="slide"><span>Travers <small>vers 90°</small></span><input type="range" id="o-ct" min="50" max="130" step="5" value="100"><output id="v-ct">100 %</output></label>
+        <label class="slide"><span>Portant <small>dès 135°</small></span><input type="range" id="o-cd" min="50" max="130" step="5" value="100"><output id="v-cd">100 %</output></label>
+        <label class="slide"><span>Petit temps <small>6 nds et moins</small></span><input type="range" id="o-cl" min="50" max="130" step="5" value="100"><output id="v-cl">100 %</output></label>
+        <figure class="pol-fig">
+          <svg id="pol-svg" viewBox="0 0 132 238" role="img" aria-label="Dessin de la polaire"></svg>
+          <figcaption>
+            <span><i class="sw" style="background:#7fa7c4"></i>6 nds</span><span><i class="sw" style="background:#1f5f8b"></i>10 nds</span>
+            <span><i class="sw" style="background:#d98a00"></i>16 nds</span><span><i class="sw" style="background:#b8322a"></i>25 nds</span>
+            <span class="small" id="pol-leg">Trait plein : votre polaire. Pointillés : polaire d'origine. Vitesses en nœuds.</span>
+          </figcaption>
+        </figure>
+        <button type="button" class="btn" id="o-reset">Revenir à la polaire d'origine</button>
+      </div>
+      <label class="set-row">
+        <span><b>Toutes allures</b><small>Dégrader si bateau chargé, carène sale, équipage prudent</small></span>
+        <span class="num"><input type="number" id="o-pol" min="40" max="110" step="5" value="100" inputmode="numeric"><i>%</i></span>
+      </label>
+      <label class="set-row">
+        <span><b>Vent max</b><small>La route évite les zones plus ventées</small></span>
+        <span class="num"><input type="number" id="o-wmax" min="10" max="60" step="1" value="35" inputmode="numeric"><i>nds</i></span>
+      </label>
+      <div class="set-row col">
+        <span><b>Courant</b><small>Courant de marée compris (Météo-France, maille 8 km, 10 jours). Peu fiable près des côtes : ne remplace pas l'annuaire des marées.</small></span>
+        <div class="seg pk" id="o-cur" data-v="1"><button type="button" data-v="1">Avec courant</button><button type="button" data-v="0">Sans courant</button></div>
+      </div>
+      <div class="set-row col spi-set">
+        <span><b>Spi à bord</b><small>Sans spi : polaire sans spi (gréement de route 54,6 m² à toutes les allures), plus lente au portant. <a href="polaires/tiki38_charge_sans_spi.pol" download>Télécharger la polaire (.pol)</a></small></span>
+        <div class="seg pk" id="o-spi" data-v="1"><button type="button" data-v="1">Avec spi</button><button type="button" data-v="0">Sans spi</button></div>
+      </div>
+      <label class="set-row spi-row">
+        <span><b>Spi (light) jusqu'à</b><small>Au-delà, le plan de voilure conseille le plein 54,6 m². Votre choix, hors plans</small></span>
+        <span class="num"><input type="number" id="o-cx" min="5" max="40" step="1" value="20" inputmode="numeric"><i>nds</i></span>
+      </label>
+      <label class="set-row">
+        <span><b>Distance à la côte</b><small>La route reste à cette distance de la terre (50 m près du départ et de l'arrivée, pour sortir du port). Votre choix, hors plans</small></span>
+        <span class="num"><input type="number" id="o-coast" min="50" max="2000" step="50" value="300" inputmode="numeric"><i>m</i></span>
+      </label>
+      <label class="set-row">
+        <span><b>Profondeur mini</b><small>La route évite les fonds plus petits et les dangers balisés (cardinales, épaves, roches). Fonds approximatifs, pas au zéro des cartes ; 0 = sans. Votre choix, hors plans</small></span>
+        <span class="num"><input type="number" id="o-dmin" min="0" max="20" step="0.5" value="2" inputmode="decimal"><i>m</i></span>
+      </label>
+      <label class="set-row">
+        <span><b>Vagues max</b><small>La route évite les zones où les vagues sont plus hautes</small></span>
+        <span class="num"><input type="number" id="o-hmax" min="0.5" max="12" step="0.5" value="4" inputmode="decimal"><i>m</i></span>
+      </label>
+      <label class="set-row">
+        <span><b>Ralentir dans les vagues</b><small>Perte de vitesse par mètre de vague au-delà de 1 m : entière au près, moitié au travers, rien au portant. 0 = sans. Votre choix, hors plans</small></span>
+        <span class="num"><input type="number" id="o-wvr" min="0" max="30" step="1" value="0" inputmode="numeric"><i>%</i></span>
+      </label>
+      <label class="set-row">
+        <span><b>Temps perdu par virement</b><small>À chaque virement ou empannage, la route compte ce temps perdu : elle évite les bords inutiles. 0 = sans. Votre choix, hors plans</small></span>
+        <span class="num"><input type="number" id="o-man" min="0" max="10" step="0.5" value="1" inputmode="decimal"><i>min</i></span>
+      </label>
+      <label class="set-row check">
+        <span><b>Moteur autorisé</b><small>Si la voile ne donne pas assez de vitesse</small></span>
+        <input type="checkbox" id="o-eng">
+      </label>
+      <label class="set-row eng">
+        <span><b>Vitesse mini sous voile</b><small>En dessous, on passe au moteur</small></span>
+        <span class="num"><input type="number" id="o-min" min="0.5" max="10" step="0.5" value="3" inputmode="decimal"><i>nds</i></span>
+      </label>
+      <label class="set-row eng">
+        <span><b>Vitesse moteur</b></span>
+        <span class="num"><input type="number" id="o-engs" min="1" max="12" step="0.5" value="5" inputmode="decimal"><i>nds</i></span>
+      </label>
+      <label class="set-row eng">
+        <span><b>Moteur face au vent jusqu'à</b><small>Au-delà, pas de moteur à moins de 60° du vent (mer de face). Votre choix, hors plans</small></span>
+        <span class="num"><input type="number" id="o-engw" min="0" max="60" step="1" value="15" inputmode="decimal"><i>nds</i></span>
+      </label>
+      <p class="set-auto" id="o-save">Réglages enregistrés automatiquement.</p>
+      <button type="button" class="set-close" id="o-close">Fermer les réglages</button>
+      <p class="small" id="o-note" hidden>Ce navigateur ne garde pas les réglages. Ouvrez la page dans Chrome, ou ajoutez-la à l'écran d'accueil (menu ⋮ › « Ajouter à l'écran d'accueil ») : l'icône garde vos réglages.</p>
+    </div>
+  </div>
+</div>
 <div class="gps-chip" id="gps-chip" hidden></div>
 <div class="wave-fab" id="wave-fab">
   <button type="button" class="fab-btn fab-fold" id="fab-fold" aria-expanded="true" aria-label="Cacher les boutons">
@@ -53,6 +151,14 @@
   <button type="button" class="fab-btn fab-undo" id="undo-pt" hidden aria-label="Retirer le dernier point">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Retirer point</span>
+  </button>
+  <button type="button" class="fab-btn" id="route-btn" aria-pressed="true" aria-label="Afficher le volet Routage">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.2 16.6C12 14 8 9.5 12.5 8.2l4.2-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 2.4"/></svg>
+    <span>Routage</span>
+  </button>
+  <button type="button" class="fab-btn" id="set-btn" aria-pressed="false" aria-label="Réglages bateau">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 13.5l1.8 1.4-2 3.4-2.1-.8a7.5 7.5 0 0 1-2 1.2L14.8 21h-3.9l-.3-2.3a7.5 7.5 0 0 1-2-1.2l-2.1.8-2-3.4 1.8-1.4a7.6 7.6 0 0 1 0-2.9L4.5 9.2l2-3.4 2.1.8a7.5 7.5 0 0 1 2-1.2L10.9 3h3.9l.3 2.3a7.5 7.5 0 0 1 2 1.2l2.1-.8 2 3.4-1.8 1.4a7.6 7.6 0 0 1 0 2.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>Réglages</span>
   </button>
   <button type="button" class="fab-btn" id="ruler-btn" aria-pressed="false" aria-label="Mesurer distance et cap">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
@@ -154,100 +260,6 @@
     <input type="datetime-local" id="t-start">
   </label>
 
-  <details class="settings" id="settings">
-    <summary><span>Réglages bateau</span><span class="set-sum" id="set-sum"></span></summary>
-    <div class="set-body">
-      <div class="set-row col">
-        <span><b>Polaire d'origine</b></span>
-        <p class="pk-now" id="pk-now">Tiki 38 – Chargé</p>
-        <div class="seg pk pk3" id="o-pk" data-v="c"><span class="pk-h">Tiki 38</span><button type="button" data-v="c">Chargé</button><button type="button" data-v="l">Léger</button><span class="pk-h pk-xo">Autre bateau</span><button type="button" data-v="x" id="o-x-btn" class="pk-x pk-xo"></button></div>
-        <div class="px-row"><button type="button" class="btn" id="o-x-change">+ Autre bateau</button></div>
-        <div class="px-pick" id="o-x-pick" hidden><button type="button" class="btn" id="o-mono">Oceanis 43 essai</button><button type="button" class="btn" id="o-so42">Sun Odyssey 42.2 essai</button><button type="button" class="btn" id="o-x-file">Importer un fichier (.pol, .csv, .txt)</button></div>
-        <small class="pk-txt" id="o-pk-txt"></small>
-        <p class="px-msg" id="o-x-msg" role="status" aria-live="polite"></p>
-        <input type="file" id="o-file" accept=".pol,.csv,.txt,text/plain,text/csv" hidden>
-      </div>
-      <details class="set-row sub-fold" id="ico-fold">
-        <summary><span><b>Icône du bateau</b><small>Le bateau dessiné sur la route</small></span><span class="ico-cur"><i class="ico-pv" id="ico-cur-pv"></i><span id="ico-cur-txt">Wharram</span></span></summary>
-        <div class="seg ico" id="o-ico" data-v="t"><button type="button" data-v="t"><i class="ico-pv"></i>Wharram</button><button type="button" data-v="c"><i class="ico-pv"></i>Catamaran</button><button type="button" data-v="m"><i class="ico-pv"></i>Monocoque</button></div>
-      </details>
-      <div class="set-row col">
-        <span><b>Transformer la polaire</b><small>100 % = polaire d'origine</small></span>
-        <label class="slide"><span>Près <small>jusqu'à 60°</small></span><input type="range" id="o-cp" min="50" max="130" step="5" value="100"><output id="v-cp">100 %</output></label>
-        <label class="slide"><span>Travers <small>vers 90°</small></span><input type="range" id="o-ct" min="50" max="130" step="5" value="100"><output id="v-ct">100 %</output></label>
-        <label class="slide"><span>Portant <small>dès 135°</small></span><input type="range" id="o-cd" min="50" max="130" step="5" value="100"><output id="v-cd">100 %</output></label>
-        <label class="slide"><span>Petit temps <small>6 nds et moins</small></span><input type="range" id="o-cl" min="50" max="130" step="5" value="100"><output id="v-cl">100 %</output></label>
-        <figure class="pol-fig">
-          <svg id="pol-svg" viewBox="0 0 132 238" role="img" aria-label="Dessin de la polaire"></svg>
-          <figcaption>
-            <span><i class="sw" style="background:#7fa7c4"></i>6 nds</span><span><i class="sw" style="background:#1f5f8b"></i>10 nds</span>
-            <span><i class="sw" style="background:#d98a00"></i>16 nds</span><span><i class="sw" style="background:#b8322a"></i>25 nds</span>
-            <span class="small" id="pol-leg">Trait plein : votre polaire. Pointillés : polaire d'origine. Vitesses en nœuds.</span>
-          </figcaption>
-        </figure>
-        <button type="button" class="btn" id="o-reset">Revenir à la polaire d'origine</button>
-      </div>
-      <label class="set-row">
-        <span><b>Toutes allures</b><small>Dégrader si bateau chargé, carène sale, équipage prudent</small></span>
-        <span class="num"><input type="number" id="o-pol" min="40" max="110" step="5" value="100" inputmode="numeric"><i>%</i></span>
-      </label>
-      <label class="set-row">
-        <span><b>Vent max</b><small>La route évite les zones plus ventées</small></span>
-        <span class="num"><input type="number" id="o-wmax" min="10" max="60" step="1" value="35" inputmode="numeric"><i>nds</i></span>
-      </label>
-      <div class="set-row col">
-        <span><b>Courant</b><small>Courant de marée compris (Météo-France, maille 8 km, 10 jours). Peu fiable près des côtes : ne remplace pas l'annuaire des marées.</small></span>
-        <div class="seg pk" id="o-cur" data-v="1"><button type="button" data-v="1">Avec courant</button><button type="button" data-v="0">Sans courant</button></div>
-      </div>
-      <div class="set-row col spi-set">
-        <span><b>Spi à bord</b><small>Sans spi : polaire sans spi (gréement de route 54,6 m² à toutes les allures), plus lente au portant. <a href="polaires/tiki38_charge_sans_spi.pol" download>Télécharger la polaire (.pol)</a></small></span>
-        <div class="seg pk" id="o-spi" data-v="1"><button type="button" data-v="1">Avec spi</button><button type="button" data-v="0">Sans spi</button></div>
-      </div>
-      <label class="set-row spi-row">
-        <span><b>Spi (light) jusqu'à</b><small>Au-delà, le plan de voilure conseille le plein 54,6 m². Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-cx" min="5" max="40" step="1" value="20" inputmode="numeric"><i>nds</i></span>
-      </label>
-      <label class="set-row">
-        <span><b>Distance à la côte</b><small>La route reste à cette distance de la terre (50 m près du départ et de l'arrivée, pour sortir du port). Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-coast" min="50" max="2000" step="50" value="300" inputmode="numeric"><i>m</i></span>
-      </label>
-      <label class="set-row">
-        <span><b>Profondeur mini</b><small>La route évite les fonds plus petits et les dangers balisés (cardinales, épaves, roches). Fonds approximatifs, pas au zéro des cartes ; 0 = sans. Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-dmin" min="0" max="20" step="0.5" value="2" inputmode="decimal"><i>m</i></span>
-      </label>
-      <label class="set-row">
-        <span><b>Vagues max</b><small>La route évite les zones où les vagues sont plus hautes</small></span>
-        <span class="num"><input type="number" id="o-hmax" min="0.5" max="12" step="0.5" value="4" inputmode="decimal"><i>m</i></span>
-      </label>
-      <label class="set-row">
-        <span><b>Ralentir dans les vagues</b><small>Perte de vitesse par mètre de vague au-delà de 1 m : entière au près, moitié au travers, rien au portant. 0 = sans. Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-wvr" min="0" max="30" step="1" value="0" inputmode="numeric"><i>%</i></span>
-      </label>
-      <label class="set-row">
-        <span><b>Temps perdu par virement</b><small>À chaque virement ou empannage, la route compte ce temps perdu : elle évite les bords inutiles. 0 = sans. Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-man" min="0" max="10" step="0.5" value="1" inputmode="decimal"><i>min</i></span>
-      </label>
-      <label class="set-row check">
-        <span><b>Moteur autorisé</b><small>Si la voile ne donne pas assez de vitesse</small></span>
-        <input type="checkbox" id="o-eng">
-      </label>
-      <label class="set-row eng">
-        <span><b>Vitesse mini sous voile</b><small>En dessous, on passe au moteur</small></span>
-        <span class="num"><input type="number" id="o-min" min="0.5" max="10" step="0.5" value="3" inputmode="decimal"><i>nds</i></span>
-      </label>
-      <label class="set-row eng">
-        <span><b>Vitesse moteur</b></span>
-        <span class="num"><input type="number" id="o-engs" min="1" max="12" step="0.5" value="5" inputmode="decimal"><i>nds</i></span>
-      </label>
-      <label class="set-row eng">
-        <span><b>Moteur face au vent jusqu'à</b><small>Au-delà, pas de moteur à moins de 60° du vent (mer de face). Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-engw" min="0" max="60" step="1" value="15" inputmode="decimal"><i>nds</i></span>
-      </label>
-      <p class="set-auto" id="o-save">Réglages enregistrés automatiquement.</p>
-      <button type="button" class="set-close" id="o-close">▲ Fermer les réglages</button>
-      <p class="small" id="o-note" hidden>Ce navigateur ne garde pas les réglages. Ouvrez la page dans Chrome, ou ajoutez-la à l'écran d'accueil (menu ⋮ › « Ajouter à l'écran d'accueil ») : l'icône garde vos réglages.</p>
-    </div>
-  </details>
 
   <div class="go-row">
     <button class="btn-primary" id="go" disabled>Calculer la route</button>
@@ -376,8 +388,8 @@
 </aside>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=234"></script>
-<script src="reefs.js?v=234"></script>
+<script src="polar.js?v=235"></script>
+<script src="reefs.js?v=235"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -391,6 +403,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=234"></script>
+<script src="app.js?v=235"></script>
 </body>
 </html>

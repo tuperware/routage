@@ -759,3 +759,14 @@ body.tide .wave-scale, body.tide .fab-undo, body.tide .fab-close { display: none
 .cm-it[aria-pressed="true"]::after { content: ""; position: absolute; top: 7px; right: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--sea) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
 .cm-auto { width: 100%; margin-top: 8px; }
 @media (max-width: 400px) { .cm-grid { grid-template-columns: 1fr 1fr; } .cm-it .cm-t b { font-size: 14px; } }
+/* v235 : volet Routage et Réglages bateau dans la barre de droite */
+body.no-panel .panel { display: none; }
+@media (min-width: 721px) { body.no-panel .wave-scale, body.no-panel .ruler-box { left: 16px; } body.no-panel .wx-bar { left: 16px; width: min(640px, calc(100vw - 100px)); } }
+.wave-fab #route-btn svg { color: #1f5f8b; }
+.wave-fab #set-btn svg { color: #4a5568; }
+.wave-fab #set-btn[aria-pressed="true"] { background: #eceff3; color: #16243a; }
+.set-sheet { width: min(560px, 100%); padding-bottom: 8px; }
+.set-sheet .set-body { padding: 0 2px 6px; }
+.set-sheet .set-sum { margin: 0 2px 10px; color: var(--ink-2); font-size: var(--text-xs); }
+.set-sheet .set-close { width: 100%; min-height: 48px; margin-top: 8px; font: inherit; font-weight: 600; color: #fff; background: var(--sea); border: 0; border-radius: var(--radius); cursor: pointer; }
+@media (max-width: 720px) { .set-back { padding: 0; align-items: flex-end; } .set-sheet { border-radius: 18px 18px 0 0; max-height: 92vh; } }
