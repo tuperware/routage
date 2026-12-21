@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=235" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=235">
+<link href="style.css?v=236" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=236">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=235">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=236">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -156,10 +156,6 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.2 16.6C12 14 8 9.5 12.5 8.2l4.2-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 2.4"/></svg>
     <span>Routage</span>
   </button>
-  <button type="button" class="fab-btn" id="set-btn" aria-pressed="false" aria-label="Réglages bateau">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 13.5l1.8 1.4-2 3.4-2.1-.8a7.5 7.5 0 0 1-2 1.2L14.8 21h-3.9l-.3-2.3a7.5 7.5 0 0 1-2-1.2l-2.1.8-2-3.4 1.8-1.4a7.6 7.6 0 0 1 0-2.9L4.5 9.2l2-3.4 2.1.8a7.5 7.5 0 0 1 2-1.2L10.9 3h3.9l.3 2.3a7.5 7.5 0 0 1 2 1.2l2.1-.8 2 3.4-1.8 1.4a7.6 7.6 0 0 1 0 2.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-    <span>Réglages</span>
-  </button>
   <button type="button" class="fab-btn" id="ruler-btn" aria-pressed="false" aria-label="Mesurer distance et cap">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <span>Mesure</span>
@@ -187,6 +183,10 @@
   <button type="button" class="fab-btn" id="trace-btn" aria-pressed="false" aria-label="Traces enregistrées">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
     <span>Traces</span>
+  </button>
+  <button type="button" class="fab-btn" id="set-btn" aria-pressed="false" aria-label="Réglages bateau">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M19.4 13.5l1.8 1.4-2 3.4-2.1-.8a7.5 7.5 0 0 1-2 1.2L14.8 21h-3.9l-.3-2.3a7.5 7.5 0 0 1-2-1.2l-2.1.8-2-3.4 1.8-1.4a7.6 7.6 0 0 1 0-2.9L4.5 9.2l2-3.4 2.1.8a7.5 7.5 0 0 1 2-1.2L10.9 3h3.9l.3 2.3a7.5 7.5 0 0 1 2 1.2l2.1-.8 2 3.4-1.8 1.4a7.6 7.6 0 0 1 0 2.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>Réglages</span>
   </button>
   <button type="button" class="fab-btn" id="gps-btn" hidden aria-pressed="false" aria-label="Ma position GPS">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -388,8 +388,8 @@
 </aside>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=235"></script>
-<script src="reefs.js?v=235"></script>
+<script src="polar.js?v=236"></script>
+<script src="reefs.js?v=236"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -403,6 +403,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=235"></script>
+<script src="app.js?v=236"></script>
 </body>
 </html>
