@@ -2592,6 +2592,17 @@
         try {
           await call('saveAs', { name: fname, b64: btoa(bin) }); b.disabled = false;
           b.innerHTML = 'Exporté<small>GRIB</small>';
+          // Attendre le retour de la fenêtre « Enregistrer sous » avant de lancer les 20 s
+          let st = 0; const tw = Date.now();
+          while (Date.now() - tw < 300000) {
+            await new Promise(r => setTimeout(r, 500));
+            try { const r = await call('lastSave', {}); st = r && r.state; if (st === 2 || st === 3) break; } catch (e) { st = -1; break; }
+          }
+          if (st === -1) await new Promise(r => { // appli 2.5 et avant : attendre le retour sur Routage
+            const f = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); r(); } };
+            document.addEventListener('visibilitychange', f); setTimeout(r, 300000);
+          });
+          if (st === 3) { b.innerHTML = 'Exporter<small>GRIB</small>'; return; }
           try { const h = await call('hasApp', { pkg: 'org.opencpn.opencpn' }); if (h && h.ok) { b.innerHTML = 'Ouvrir<small>OpenCPN</small>'; b.dataset.ocpn = '1'; clearTimeout(exportGrib.t); exportGrib.t = setTimeout(() => { delete b.dataset.ocpn; b.innerHTML = 'Exporter<small>GRIB</small>'; }, 20000); } } catch (e) { /* appli 2.3 */ }
           return;
         } catch (e) { /* appli plus ancienne */ }
@@ -2616,7 +2627,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=233'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=234'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -4307,7 +4318,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=233`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=234`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -112,12 +112,20 @@ public class GpxPlugin extends Plugin {
     // Fenêtre « Enregistrer sous » d'Android : l'utilisateur choisit le dossier et le nom
     private static final int SAVE_AS = 4711;
     private byte[] pendingSave = null;
+    private int saveState = 0; // 0 rien, 1 fenêtre ouverte, 2 enregistré, 3 annulé ou échec
+
+    // État du dernier « Enregistrer sous » (pour n'afficher « Ouvrir OpenCPN » qu'après un vrai enregistrement)
+    @PluginMethod
+    public void lastSave(PluginCall call) {
+        JSObject r = new JSObject(); r.put("state", saveState); call.resolve(r);
+    }
 
     @PluginMethod
     public void saveAs(PluginCall call) {
         final String name = call.getString("name", "meteo.grb");
         try { pendingSave = Base64.decode(call.getString("b64", ""), Base64.DEFAULT); }
         catch (Exception e) { call.reject("Données illisibles"); return; }
+        saveState = 1;
         getActivity().runOnUiThread(() -> {
             try {
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -127,6 +135,7 @@ public class GpxPlugin extends Plugin {
                 getActivity().startActivityForResult(i, SAVE_AS);
                 JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
             } catch (Exception e) {
+                saveState = 3;
                 toast("Enregistrer sous impossible : " + e.getMessage());
                 call.reject("Enregistrer sous impossible");
             }
@@ -138,11 +147,13 @@ public class GpxPlugin extends Plugin {
         super.handleOnActivityResult(requestCode, resultCode, data);
         if (requestCode != SAVE_AS) return;
         byte[] d = pendingSave; pendingSave = null;
-        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || d == null) return;
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || d == null) { saveState = 3; return; }
         try (OutputStream o = getContext().getContentResolver().openOutputStream(data.getData(), "w")) {
             o.write(d);
+            saveState = 2;
             toast("GRIB enregistré");
         } catch (Exception e) {
+            saveState = 3;
             toast("GRIB non enregistré : " + e.getMessage());
         }
     }
