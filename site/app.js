@@ -1566,7 +1566,7 @@
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   const scaleCtl = new maplibregl.ScaleControl({ unit: 'nautical' });
   // Milles notés « M » comme partout ailleurs (et non « nm »)
-  try { new MutationObserver(ms => ms.forEach(m => { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (e && e.classList.contains('maplibregl-ctrl-scale') && /\s*nm$/.test(e.textContent)) e.textContent = e.textContent.replace(/\s*nm$/, '00a0M'); })).observe(document.body, { subtree: true, childList: true, characterData: true }); } catch (e) {}
+  try { new MutationObserver(ms => ms.forEach(m => { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (e && e.classList.contains('maplibregl-ctrl-scale') && /\s*nm$/.test(e.textContent)) e.textContent = e.textContent.replace(/\s*nm$/, '\u00a0M'); })).observe(document.body, { subtree: true, childList: true, characterData: true }); } catch (e) {}
   map.addControl(scaleCtl, 'bottom-right');
   { // Échelle en mètres quand elle fait moins de 0,5 M
     let u = 'nautical';
@@ -2716,7 +2716,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=239'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=240'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -4421,7 +4421,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=239`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=240`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
