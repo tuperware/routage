@@ -2497,6 +2497,95 @@
     if (showWaves !== (wxLay === 'vag')) el('wave-toggle').click();
     if (showCur !== (wxLay === 'cour')) el('cur-toggle').click();
   }
+  // ---------- Sargasses : détection satellite NOAA/USF sur 7 jours (AFAI), affichée sous le vent ----------
+  // Observation, pas prévision. N'entre pas dans le calcul de route.
+  let sargOn = false, sargBox = null, sargSeq = 0, sargT = null;
+  const SARG = 'https://cwcgom.aoml.noaa.gov/erddap/griddap/noaa_aoml_atlantic_oceanwatch_AFAI_7D.json?AFAI';
+  const sargSay = t => { el('wx-sarg-txt').textContent = t; el('wx-sarg-txt').hidden = !t; };
+  function sargHide() { if (map.getLayer('sarg')) map.setLayoutProperty('sarg', 'visibility', 'none'); }
+  function sargSet(on) {
+    sargOn = on; sargSeq++; sargBox = null; el('wx-sarg').setAttribute('aria-pressed', String(on));
+    if (!on) { sargHide(); sargSay(''); return; }
+    sargLoad();
+  }
+  // Le serveur n'autorise pas la lecture directe : données reçues par script (JSONP)
+  function sargGet(url) {
+    return new Promise((ok, ko) => {
+      const cb = 'sargCb' + Date.now(), sc = document.createElement('script');
+      const done = () => { clearTimeout(to); sc.remove(); window[cb] = () => {}; };
+      const to = setTimeout(() => { done(); ko(new Error('timeout')); }, 90000);
+      window[cb] = d => { done(); ok(d); };
+      sc.onerror = () => { done(); ko(new Error('net')); };
+      sc.src = `${url}&.jsonp=${cb}`; document.head.appendChild(sc);
+    });
+  }
+  async function sargLoad() {
+    if (!sargOn) return;
+    const b = map.getBounds(), R = 0.015;
+    const s0 = Math.max(0, b.getSouth()), n0 = Math.min(38, b.getNorth()), w0 = Math.max(-98, b.getWest()), e0 = Math.min(-38, b.getEast());
+    if (n0 - s0 < 0.5 || e0 - w0 < 0.5) { sargHide(); sargBox = null; sargSay('Pas de données ici. Zone couverte : Antilles, Caraïbes, golfe du Mexique.'); return; }
+    const k = Math.max(1, Math.ceil(Math.max((e0 - w0) / R / 640, (n0 - s0) / R / 440)));
+    if (sargBox && k === sargBox.k && s0 >= sargBox.s && n0 <= sargBox.n && w0 >= sargBox.w && e0 <= sargBox.e) return;
+    const seq = ++sargSeq, f = v => v.toFixed(3);
+    sargSay('Sargasses : chargement…');
+    let d;
+    try { d = await sargGet(`${SARG}%5B(last)%5D%5B(${f(s0)}):${k}:(${f(n0)})%5D%5B(${f(w0)}):${k}:(${f(e0)})%5D`); }
+    catch (e) { if (seq === sargSeq) sargSay('Sargasses : données indisponibles.'); return; }
+    if (seq !== sargSeq || !sargOn) return;
+    const rows = d.table.rows, H = rows.findIndex(r => r[1] !== rows[0][1]), W = H, NY = rows.length / W;
+    if (!(W > 2 && NY > 2)) { sargSay('Sargasses : données indisponibles.'); return; }
+    const a = new Float32Array(rows.length); rows.forEach((r, i) => { a[i] = r[3] == null ? NaN : r[3]; });
+    // Fond local (médiane par blocs), lissé
+    const B = 32, bw = Math.ceil(W / B), bh = Math.ceil(NY / B), bg = new Float32Array(bw * bh);
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
+      const v = [];
+      for (let y = j * B; y < Math.min(NY, j * B + B); y++) for (let x = i * B; x < Math.min(W, i * B + B); x++) if (!Number.isNaN(a[y * W + x])) v.push(a[y * W + x]);
+      v.sort((p, q) => p - q); bg[j * bw + i] = v.length ? v[v.length >> 1] : -0.0007;
+    }
+    const back = (x, y) => {
+      const fx = Math.max(0, Math.min(bw - 1, x / B - 0.5)), fy = Math.max(0, Math.min(bh - 1, y / B - 0.5));
+      const i = Math.min(Math.max(bw - 2, 0), Math.floor(fx)), j = Math.min(Math.max(bh - 2, 0), Math.floor(fy)), i1 = Math.min(bw - 1, i + 1), j1 = Math.min(bh - 1, j + 1), u = fx - i, v = fy - j;
+      return (bg[j * bw + i] * (1 - u) + bg[j * bw + i1] * u) * (1 - v) + (bg[j1 * bw + i] * (1 - u) + bg[j1 * bw + i1] * u) * v;
+    };
+    const hit = new Uint8Array(rows.length);
+    for (let y = 0; y < NY; y++) for (let x = 0; x < W; x++) { const v = a[y * W + x] - back(x, y); if (v > 0.0004) hit[y * W + x] = v > 0.0012 ? 2 : 1; }
+    // Faux positifs : bords des terres et des nuages (3 points), et points isolés
+    const keep = new Uint8Array(rows.length);
+    for (let y = 0; y < NY; y++) for (let x = 0; x < W; x++) {
+      const o = y * W + x; if (!hit[o]) continue;
+      let bad = false, nb = 0;
+      for (let dy = -3; dy <= 3 && !bad; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= NY) continue;
+        if (Number.isNaN(a[yy * W + xx])) { bad = true; break; }
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2 && hit[yy * W + xx]) nb++;
+      }
+      if (!bad && nb >= 3) keep[o] = hit[o];
+    }
+    // Image en projection Mercator, comme la carte
+    const la0 = rows[0][1], la1 = rows[rows.length - 1][1], lo0 = rows[0][2], lo1 = rows[W - 1][2];
+    const merc = l => Math.log(Math.tan(Math.PI / 4 + l * Math.PI / 360)), m0 = merc(la0), m1 = merc(la1);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = NY;
+    const g = cv.getContext('2d'), img = g.createImageData(W, NY);
+    for (let py = 0; py < NY; py++) {
+      const lat = (Math.atan(Math.exp(m1 - (m1 - m0) * py / (NY - 1))) - Math.PI / 4) * 360 / Math.PI;
+      const y = Math.max(0, Math.min(NY - 1, Math.round((lat - la0) / (la1 - la0) * (NY - 1))));
+      for (let x = 0; x < W; x++) {
+        let c = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < NY && !(dx && dy)) c = Math.max(c, keep[yy * W + xx]); }
+        if (c) img.data.set(c === 2 ? [122, 62, 0, 245] : [196, 128, 0, 225], (py * W + x) * 4);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const coords = [[lo0, la1], [lo1, la1], [lo1, la0], [lo0, la0]], url = cv.toDataURL(), src = map.getSource('sarg');
+    if (src) src.updateImage({ url, coordinates: coords });
+    else { map.addSource('sarg', { type: 'image', url, coordinates: coords }); map.addLayer({ id: 'sarg', type: 'raster', source: 'sarg', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, map.getLayer('wind') ? 'wind' : undefined); }
+    map.setLayoutProperty('sarg', 'visibility', 'visible');
+    sargBox = { s: s0, n: n0, w: w0, e: e0, k };
+    const day = new Date(rows[0][0]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    sargSay(`Satellite : 7 jours au ${day} (NOAA). Pas une prévision.`);
+  }
+  el('wx-sarg').addEventListener('click', () => sargSet(!sargOn));
+  map.on('moveend', () => { clearTimeout(sargT); if (sargOn) sargT = setTimeout(sargLoad, 500); });
   // ---------- Export GRIB (édition 1) : vent 10 m, rafales et pression de la zone affichée, lisible par OpenCPN, qtVlm, XyGrib… ----------
   function ibmFloat(x) { // nombre flottant IBM (4 octets), arrondi vers le bas pour que la référence reste ≤ au minimum
     const b = new Uint8Array(4); if (x === 0) return b;
@@ -2627,7 +2716,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=238'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=239'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -2643,7 +2732,7 @@
   function wxClose(keep) {
     el('wx-fine').hidden = true;
     { const g = el('wx-grib'); if (g && g.dataset.ocpn) { delete g.dataset.ocpn; g.innerHTML = 'Exporter<small>GRIB</small>'; } }
-    wxLay = 'vent'; wxLaySync();
+    wxLay = 'vent'; wxLaySync(); sargSet(false);
     wxOn = false; wxSeq++; clearTimeout(wxT); document.body.classList.remove('wx'); wxLayClear();
     el('wx-btn').setAttribute('aria-pressed', 'false');
     el('wx-bar').hidden = true;
@@ -4332,7 +4421,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=238`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=239`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
