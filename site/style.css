@@ -774,3 +774,6 @@ body.no-panel .panel { display: none; }
 .wx-sarg { width: 100%; min-height: 40px; margin-top: 6px; border: 1px solid #c48000; border-radius: 10px; background: #fff; color: #7a3e00; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .wx-sarg[aria-pressed="true"] { background: #9a5b00; border-color: #9a5b00; color: #fff; }
 .wx-sarg-txt { margin: 4px 0 0; font-size: 12px; line-height: 1.3; color: var(--ink-2); }
+
+.sarg-av{display:flex;align-items:center;gap:10px;min-height:40px;margin:-4px 0 4px;font-size:15px;cursor:pointer}
+.sarg-av input{width:22px;height:22px;margin:0;flex:none}

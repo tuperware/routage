@@ -704,6 +704,7 @@
     return true;
   }
   function segmentClear(a, b) {
+    if (sargAv && sargAv(a, b)) return false;
     if (seaBox(a, b)) return true;
     const km = distNm(a, b) * 1.852;
     const n = Math.max(2, Math.ceil(km / 0.45));
@@ -2498,7 +2499,7 @@
     if (showCur !== (wxLay === 'cour')) el('cur-toggle').click();
   }
   // ---------- Sargasses : détection satellite NOAA/USF sur 7 jours (AFAI), affichée sous le vent ----------
-  // Observation, pas prévision. N'entre pas dans le calcul de route.
+  // Observation, pas prévision. Entre dans le calcul de route seulement si « Éviter les sargasses » est coché.
   let sargOn = false, sargBox = null, sargSeq = 0, sargT = null;
   const SARG = 'https://cwcgom.aoml.noaa.gov/erddap/griddap/noaa_aoml_atlantic_oceanwatch_AFAI_7D.json?AFAI';
   const sargSay = t => { el('wx-sarg-txt').textContent = t; el('wx-sarg-txt').hidden = !t; };
@@ -2519,21 +2520,9 @@
       sc.src = `${url}&.jsonp=${cb}`; document.head.appendChild(sc);
     });
   }
-  async function sargLoad() {
-    if (!sargOn) return;
-    const b = map.getBounds(), R = 0.015;
-    const s0 = Math.max(0, b.getSouth()), n0 = Math.min(38, b.getNorth()), w0 = Math.max(-98, b.getWest()), e0 = Math.min(-38, b.getEast());
-    if (n0 - s0 < 0.5 || e0 - w0 < 0.5) { sargHide(); sargBox = null; sargSay('Pas de données ici. Zone couverte : Antilles, Caraïbes, golfe du Mexique.'); return; }
-    const k = Math.max(1, Math.ceil(Math.max((e0 - w0) / R / 640, (n0 - s0) / R / 440)));
-    if (sargBox && k === sargBox.k && s0 >= sargBox.s && n0 <= sargBox.n && w0 >= sargBox.w && e0 <= sargBox.e) return;
-    const seq = ++sargSeq, f = v => v.toFixed(3);
-    sargSay('Sargasses : chargement…');
-    let d;
-    try { d = await sargGet(`${SARG}%5B(last)%5D%5B(${f(s0)}):${k}:(${f(n0)})%5D%5B(${f(w0)}):${k}:(${f(e0)})%5D`); }
-    catch (e) { if (seq === sargSeq) sargSay('Sargasses : données indisponibles.'); return; }
-    if (seq !== sargSeq || !sargOn) return;
+  function sargMask(d) {
     const rows = d.table.rows, H = rows.findIndex(r => r[1] !== rows[0][1]), W = H, NY = rows.length / W;
-    if (!(W > 2 && NY > 2)) { sargSay('Sargasses : données indisponibles.'); return; }
+    if (!(W > 2 && NY > 2)) return null;
     const a = new Float32Array(rows.length); rows.forEach((r, i) => { a[i] = r[3] == null ? NaN : r[3]; });
     // Fond local (médiane par blocs), lissé
     const B = 32, bw = Math.ceil(W / B), bh = Math.ceil(NY / B), bg = new Float32Array(bw * bh);
@@ -2561,6 +2550,86 @@
       }
       if (!bad && nb >= 3) keep[o] = hit[o];
     }
+    return { rows, W, NY, keep };
+  }
+  // ---------- Éviter les sargasses dans le calcul (option) ----------
+  // Bancs vus par le satellite, rangés par cases. Ils comptent comme des obstacles, sauf près des points,
+  // et seulement si le détour reste court : la durée affichée reste la vraie durée de navigation.
+  let sargAv = null; // test « ce segment traverse un banc » pendant le calcul d'évitement
+  async function sargGrid(legs) {
+    const la = legs.map(l => l.lat), lo = legs.map(l => l.lon);
+    const s0 = Math.max(0, Math.min(...la) - 2), n0 = Math.min(38, Math.max(...la) + 2);
+    const w0 = Math.max(-98, Math.min(...lo) - 2), e0 = Math.min(-38, Math.max(...lo) + 2);
+    if (n0 - s0 < 0.5 || e0 - w0 < 0.5) return null;
+    const R = 0.015, k = Math.max(1, Math.ceil(Math.sqrt((n0 - s0) * (e0 - w0) / (R * R) / 250000))), f = v => v.toFixed(3);
+    const d = await sargGet(`${SARG}%5B(last)%5D%5B(${f(s0)}):${k}:(${f(n0)})%5D%5B(${f(w0)}):${k}:(${f(e0)})%5D`);
+    const det = sargMask(d);
+    if (!det) throw new Error('vide');
+    const C = Math.max(0.1, R * k * 3), cells = new Map();
+    det.rows.forEach((r, i) => {
+      if (r[3] == null) return;
+      const key = `${Math.floor(r[1] / C)}:${Math.floor(r[2] / C)}`;
+      let c = cells.get(key); if (!c) cells.set(key, c = [0, 0]);
+      c[0]++; if (det.keep[i]) c[1]++;
+    });
+    const frac = p => { const c = cells.get(`${Math.floor(p.lat / C)}:${Math.floor(p.lon / C)}`); return c && c[1] >= 2 ? c[1] / c[0] : 0; };
+    return { frac, day: new Date(det.rows[0][0]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) };
+  }
+  // Milles de route passés dans des bancs
+  function sargNm(G, legs) {
+    let nm = 0;
+    for (let i = 1; i < legs.length; i++) {
+      const a = legs[i - 1], b = legs[i], d = distNm(a, b), n = Math.max(1, Math.ceil(d));
+      for (let j = 0; j < n; j++) { const f = (j + 0.5) / n; if (G.frac({ lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f }) > 0) nm += d / n; }
+    }
+    return nm;
+  }
+  function sargBlock(G, min, ends) {
+    return (a, b) => {
+      const d = distNm(a, b), n = Math.max(1, Math.ceil(d / 2));
+      for (let j = 1; j <= n; j++) {
+        const f = j / n, p = { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
+        if (G.frac(p) > min && ends.every(e => distNm(p, e) > 15)) return true;
+      }
+      return false;
+    };
+  }
+  // Le contournement laisse des crochets entre les bancs : on les redresse si la ligne droite n'est pas
+  // plus lente et ne traverse guère plus de sargasses (4 M au plus).
+  function sargSmooth(G, legs, dt) {
+    const n = legs.length, out = [];
+    let i = 0, t = legs[0].h;
+    while (i < n - 1) {
+      let done = null;
+      let jMax = i + 1;
+      while (jMax < n - 1 && !legs[jMax].wait && !legs[i].wait && jMax - i < 60) jMax++;
+      for (let j = jMax; j > i + 1; j--) {
+        const r = sailStraight({ lat: legs[i].lat, lon: legs[i].lon }, legs[j], t, dt, legs[j].h + 0.1, undefined, !!legs[i].mot);
+        if (r && sargNm(G, [...r.pts, legs[j]]) <= sargNm(G, legs.slice(i, j + 1)) + 4) { done = { j, r }; break; }
+      }
+      if (!done) { out.push({ ...legs[i], h: Math.max(t, legs[i].h) }); t = legs[i + 1].h + Math.max(0, t - legs[i].h); i++; continue; }
+      out.push(...done.r.pts);
+      i = done.j; t = done.r.h;
+    }
+    out.push({ ...legs[n - 1], h: t });
+    return out;
+  }
+  async function sargLoad() {
+    if (!sargOn) return;
+    const b = map.getBounds(), R = 0.015;
+    const s0 = Math.max(0, b.getSouth()), n0 = Math.min(38, b.getNorth()), w0 = Math.max(-98, b.getWest()), e0 = Math.min(-38, b.getEast());
+    if (n0 - s0 < 0.5 || e0 - w0 < 0.5) { sargHide(); sargBox = null; sargSay('Pas de données ici. Zone couverte : Antilles, Caraïbes, golfe du Mexique.'); return; }
+    const k = Math.max(1, Math.ceil(Math.max((e0 - w0) / R / 640, (n0 - s0) / R / 440)));
+    if (sargBox && k === sargBox.k && s0 >= sargBox.s && n0 <= sargBox.n && w0 >= sargBox.w && e0 <= sargBox.e) return;
+    const seq = ++sargSeq, f = v => v.toFixed(3);
+    sargSay('Sargasses : chargement…');
+    let d;
+    try { d = await sargGet(`${SARG}%5B(last)%5D%5B(${f(s0)}):${k}:(${f(n0)})%5D%5B(${f(w0)}):${k}:(${f(e0)})%5D`); }
+    catch (e) { if (seq === sargSeq) sargSay('Sargasses : données indisponibles.'); return; }
+    if (seq !== sargSeq || !sargOn) return;
+    const det = sargMask(d);
+    if (!det) { sargSay('Sargasses : données indisponibles.'); return; }
+    const { rows, W, NY, keep } = det;
     // Image en projection Mercator, comme la carte
     const la0 = rows[0][1], la1 = rows[rows.length - 1][1], lo0 = rows[0][2], lo1 = rows[W - 1][2];
     const merc = l => Math.log(Math.tan(Math.PI / 4 + l * Math.PI / 360)), m0 = merc(la0), m1 = merc(la1);
@@ -2716,7 +2785,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=240'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=241'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3369,11 +3438,42 @@
       }
       return r;
       };
+      // Sargasses : on refait le tronçon en contournant les bancs (tous, sinon les plus denses),
+      // et on ne le garde que si le détour allonge la durée de 10 % au plus (1 h au moins).
+      const avoid = el('sarg-av').checked, sg = { before: 0, after: 0, extra: 0, data: 0, fail: 0, day: '' };
+      const dodge = async (rk, a, b, h) => {
+        let G;
+        try { say('Sargasses : lecture du satellite…'); G = await sargGrid(rk.legs); }
+        catch (e) { sg.fail++; return rk; }
+        if (!G) return rk;
+        sg.data++; sg.day = G.day;
+        const nm0 = sargNm(G, rk.legs), dur0 = rk.legs[rk.legs.length - 1].h - h;
+        let out = rk, nm = nm0;
+        if (nm0 >= 1 && !rk.chan) {
+          for (const min of [0, 0.08]) {
+            sargAv = sargBlock(G, min, [a, b]);
+            try {
+              let x = await calc(a, b, h, 'Contournement des sargasses', 'Contournement des sargasses');
+              x = await refine(x, a, b, h, 'Contournement des sargasses', { fine: true, haz: hazOn, wave: true });
+              sargAv = null; // contrôle de la côte : comme la route normale, sans les bancs
+              if (x.error || (fineOn && !routeClear(x.legs) && routeClear(rk.legs))) continue;
+              const legs = sargSmooth(G, removeHooks(mergeTacks(x.legs, x.dt), x.dt), x.dt);
+              let dist = 0; for (let i = 1; i < legs.length; i++) dist += distNm(legs[i - 1], legs[i]);
+              x = { ...x, legs, dist, dur: legs[legs.length - 1].h - h };
+              const dur = x.dur, n1 = sargNm(G, legs);
+              if (dur <= dur0 + Math.max(1, dur0 * 0.1) && n1 < nm - 0.5) { out = x; nm = n1; sg.extra += dur - dur0; break; }
+            } finally { sargAv = null; }
+          }
+        }
+        sg.before += nm0; sg.after += nm;
+        return out;
+      };
       let r = null, hh = h0; const allLegs = [];
       for (let k = 0; k < P.length - 1; k++) {
         if (P.length > 2) say(`Tronçon ${k + 1} sur ${P.length - 1}…`);
-        const rk = await leg(P[k], P[k + 1], S0[k], S0[k + 1], hh);
+        let rk = await leg(P[k], P[k + 1], S0[k], S0[k + 1], hh);
         if (!fineOn) coastCut = true;
+        if (avoid && !rk.error) rk = await dodge(rk, S0[k].p, S0[k + 1].p, hh);
         if (rk.error) { r = rk; r.seg = k; break; }
         const L = rk.legs;
         if (allLegs.length) { allLegs.pop(); L[0] = { ...L[0], via: true }; }
@@ -3414,7 +3514,7 @@
       if (r.error) throw new Error(segTxt + 'Pas de route trouvée : pas assez de vent sur le trajet. Autorisez le moteur (Réglages bateau) ou changez l\u2019heure de départ.');
 
       fixWaits(r, h0);
-      return { ...r, t0: wind.t0, h0, tStart, model: mName, modelId: model, wName, snapped: S0.some(x => x.moved > 0.05), coastCut: coastCut || !fineOn, hazCut, dmin: OPT.dmin, coastM: OPT.coast, noWaves: !waves, wind, waves, currents, useCur: !!(OPT.cur && currents) };
+      return { ...r, sarg: avoid ? sg : null, t0: wind.t0, h0, tStart, model: mName, modelId: model, wName, snapped: S0.some(x => x.moved > 0.05), coastCut: coastCut || !fineOn, hazCut, dmin: OPT.dmin, coastM: OPT.coast, noWaves: !waves, wind, waves, currents, useCur: !!(OPT.cur && currents) };
   }
 
   ui.go.addEventListener('click', () => { if (wxOn) wxClose(true); if (start && !end) closeRoute(); runMain(); });
@@ -3840,6 +3940,18 @@
     scrub();
     ui.result.hidden = false;
     panel.classList.add('has-result'); ui.hint.textContent = 'Route calculée.';
+    {
+      const q = r.sarg, p = el('r-sarg'), mi = v => `${nf0.format(v)} M`;
+      p.hidden = !q;
+      if (q) {
+        const more = q.extra > 0.05 ? `, ${fmtDur(q.extra)} de plus` : '';
+        p.textContent = q.fail ? 'Sargasses : satellite indisponible, route calculée sans évitement (au moins en partie).'
+          : !q.data ? 'Sargasses : pas de données sur ce trajet (Antilles, Caraïbes, golfe du Mexique seulement).'
+          : q.before < 1 ? `Sargasses : aucun banc vu sur la route (satellite au ${q.day}).`
+          : q.after < q.before - 0.5 ? `Sargasses : ${mi(q.after)} dans les bancs au lieu de ${mi(q.before)}${more} (satellite au ${q.day}).`
+          : `Sargasses : ${mi(q.before)} dans les bancs, pas de contournement à moins de 10 % de détour (satellite au ${q.day}).`;
+      }
+    }
     el('wave-toggle').hidden = !!r.noWaves;
     el('peek').innerHTML = `${fmtDur(r.dur)} · arrivée ${hfmt.format(timeAt(r.h0 + r.dur))}${dayIcon(r) ? ' ' + dayIcon(r) : ''} · ${distTxt(r.dist)}<small>${r.model}${r.noWaves ? '' : ` · vagues max ${el('r-wave').textContent}`}${r.vias ? ` · ${r.vias} point${r.vias > 1 ? 's' : ''} de passage` : ''}${motH > 0 ? ` · moteur ${fmtDur(motH)}` : ''}${waitH > 0 ? ` · attente ${fmtDur(waitH)}` : ''}${r.alt ? `<br>Sans attente : arrivée ${hfmt.format(timeAt(r.alt.h))}, vagues jusqu'à ${nf1.format(r.alt.hs)} m` : ''}</small>`;
     setSheet(false);
@@ -4421,7 +4533,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=240`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=241`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
