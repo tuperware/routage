@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=256'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=257'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3351,14 +3351,20 @@
     box.value = dispo ? lire('tiki_cache', '0') : '0';
     volume.value = lire('tiki_cache_mo', '200');
     const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(box.value === '0' ? 'sw.js' : `sw.js?cartes=${box.value}&mo=${volume.value}`).catch(() => {}); };
-    // Rappel sur la carte quand elle ne vient que du cache : un toucher revient à « Les deux »
-    const seul = document.createElement('button'); seul.type = 'button'; seul.id = 'cache-seul'; seul.hidden = true; seul.textContent = 'Cache seul · Quitter'; document.body.appendChild(seul);
+    // Le même choix que dans les réglages, posé sur la carte quand la carte marine est allumée
+    const choix = document.createElement('div'); choix.id = 'cache-choix'; choix.className = 'chart-seg'; choix.hidden = true;
+    choix.setAttribute('role', 'group'); choix.setAttribute('aria-label', 'Origine de la carte');
+    for (const [v, t] of [['0', 'En ligne'], ['2', 'En cache'], ['1', 'Les deux']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = t; choix.appendChild(b);
+    }
+    document.body.appendChild(choix);
     const rappel = () => {
-      el('cache-aide').textContent = ['Toujours par internet, rien n’est gardé', 'Internet d’abord, le cache quand le réseau manque', 'Seulement ce qui est déjà gardé'][+box.value];
-      seul.hidden = !(box.value === '2' && chartOn);
-      if (seul.hidden) return;
+      el('cache-aide').textContent = ['La carte vient d’internet, rien n’est gardé', 'La carte d’internet, avec vos zones gardées en jaune', 'Seulement ce qui est gardé, les trous en gris'][+box.value];
+      choix.hidden = !(dispo && chartOn);
+      if (choix.hidden) return;
+      for (const b of choix.children) b.setAttribute('aria-pressed', String(b.dataset.v === box.value));
       const b = el('viseur-saisir').getBoundingClientRect();
-      seul.style.left = `${b.left}px`; seul.style.top = `${isMobile() ? b.bottom + 8 : b.top - 52}px`;
+      choix.style.left = `${b.left}px`; choix.style.top = `${isMobile() ? b.bottom + 8 : b.top - 58}px`;
     };
     // Redemande les cartes affichées, pour voir tout de suite l'effet du mode choisi
     const recharger = () => {
@@ -3387,15 +3393,15 @@
       sw(); rappel();
       if (box.value !== '0' && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     };
-    box.addEventListener('change', choisir);
-    seul.addEventListener('click', () => { box.value = '1'; choisir(); });
+    box.addEventListener('change', () => { choisir(); voir(); });
+    choix.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { box.value = b.dataset.v; choisir(); voir(); } });
     volume.addEventListener('change', async () => { garderChoix('tiki_cache_mo', volume.value); sw(); if (dispo) { await elaguer(); mesurer(); voir(); } });
     document.addEventListener('click', () => setTimeout(rappel, 0));
     vider.addEventListener('click', async () => { await caches.delete('cartes-v1'); mesurer(); voir(); });
 
     // ---------- Vue du cache : un carré jaune par zone enregistrée ----------
-    const vue = el('o-voircache');
-    const puce = document.createElement('button'); puce.type = 'button'; puce.id = 'cache-puce'; puce.hidden = true; document.body.appendChild(puce);
+    const vue = { get checked() { return chartOn && box.value !== '0'; } };
+    let affiche = false;
     const HOTE = { sea: 'tiles.openwaters.io', shom: 'data.geopf.fr', ihm: 'ideihm.covam.es', noaa: 'gis.charttools.noaa.gov', bra: 'idem.marinha.mil.br',
       nor: 'cache.kartverket.no', fin: 'julkinen.traficom.fi', isl: 'gis.lmi.is', swe: 'geokatalog.sjofartsverket.se', por: 'enc.hidrografico.pt',
       cro: 'tiles.arcgis.com', can: 'egisp.dfo-mpo.gc.ca', osm: 'ows.emodnet-bathymetry.eu tiles.openseamap.org' };
@@ -3448,7 +3454,7 @@
     let tour = 0;
     async function voir() {
       const n = ++tour, actif = vue.checked;
-      puce.hidden = !actif;
+      affiche = actif;
       const feats = [], vus = new Set();
       if (actif) {
         const hotes = chartOn && HOTE[chartEff];
@@ -3465,12 +3471,9 @@
           feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[o, s0], [e, s0], [e, nd], [o, nd], [o, s0]]] } });
         }
         if (n !== tour) return;
-        puce.textContent = feats.length ? '✕ Fermer la vue du cache' : '✕ Rien en cache ici · Fermer';
-        const b = el('viseur-saisir').getBoundingClientRect();
-        puce.style.left = `${b.left}px`; puce.style.top = `${isMobile() ? b.bottom + 8 : b.top - 52}px`;
       }
       // Comme sur un traceur : ce qui n'est pas en cache est grisé
-      const gris = { type: 'FeatureCollection', features: actif ? horsCache(vus, Math.min(Math.floor(map.getZoom()), 13)) : [] };
+      const gris = { type: 'FeatureCollection', features: actif && box.value === '2' ? horsCache(vus, Math.min(Math.floor(map.getZoom()), 13)) : [] };
       const dessous = map.getLayer('wind') ? 'wind' : undefined;
       if (map.getSource('cachegris')) map.getSource('cachegris').setData(gris);
       else if (actif) {
@@ -3485,10 +3488,8 @@
       }
     }
     let attente = 0;
-    const revoir = () => { if (!vue.checked) return; clearTimeout(attente); attente = setTimeout(voir, 700); };
+    const revoir = () => { if (!vue.checked && !affiche) return; clearTimeout(attente); attente = setTimeout(voir, 700); };
     map.on('moveend', revoir); document.addEventListener('click', revoir);
-    vue.addEventListener('change', () => { if (vue.checked) el('o-close').click(); setTimeout(voir, 300); });
-    puce.addEventListener('click', () => { vue.checked = false; voir(); });
     el('set-btn').addEventListener('click', mesurer);
     sw();
   }
@@ -4802,7 +4803,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=256`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=257`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

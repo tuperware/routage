@@ -818,3 +818,8 @@ body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-co
   .wave-fab.serre .fab-btn { gap: 1px; font-size: 10px; line-height: 1; }
   .wave-fab.serre .fab-btn svg { width: 18px; height: 18px; }
 }
+#cache-choix{position:fixed;z-index:4;box-shadow:0 1px 4px rgba(22,36,58,.22)}
+#cache-choix[hidden]{display:none}
+#cache-choix button{min-width:70px;min-height:44px}
+@media (max-width: 720px){body.sheet-open #cache-choix{display:none}}
+body.wx #cache-choix,body.ruler #cache-choix{display:none}
