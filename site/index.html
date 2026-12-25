@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=264" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=264">
+<link href="style.css?v=265" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=265">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=264">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=265">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -145,7 +145,7 @@
         </select>
       </label>
       <label class="set-row">
-        <span><b>Volume du cache</b><small>Les plus anciennes partent quand il est plein</small></span>
+        <span><b>Cartes marines en cache</b><small>Place maximum. Quand elle est pleine, les cartes les plus anciennes partent</small></span>
         <select id="o-cachemo" class="set-sel">
           <option value="100">100 Mo</option>
           <option value="200" selected>200 Mo</option>
@@ -419,8 +419,8 @@
   <form method="dialog"><button value="non" autofocus>Annuler</button><button value="oui" class="oui">Vider</button></form>
 </dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=264"></script>
-<script src="reefs.js?v=264"></script>
+<script src="polar.js?v=265"></script>
+<script src="reefs.js?v=265"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -434,6 +434,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=264"></script>
+<script src="app.js?v=265"></script>
 </body>
 </html>
