@@ -805,3 +805,4 @@ body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-co
 #viseur-trait.mesure line{stroke:#e07b00}
 #viseur-ll small{display:block;font-size:11px;font-weight:500;color:#5a6678}
 #viseur-ll small[hidden]{display:none}
+#cache-clear{min-height:44px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;color:var(--sea);background:#eef3f8;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer}
