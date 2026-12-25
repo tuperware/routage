@@ -1672,6 +1672,7 @@
     planDraw();
   }
   let lastClick = 0, tapHold = 0;
+  let viseurPt = null; // téléphone : la cible est le prochain point (position en pixels sur la carte)
   // Double toucher du doigt : la position du premier toucher devient l'arrivée.
   // Écouté sur toute la fenêtre (phase de capture) : le 2e toucher tombe souvent sur le point
   // que le 1er vient de poser, et un vrai doigt bouge et dure plus qu'un essai sur ordinateur.
@@ -1698,11 +1699,13 @@
     // Un toucher peut produire deux clics : ignorer le second.
     if (e.originalEvent && e.originalEvent.timeStamp - lastClick < 450) return;
     lastClick = e.originalEvent ? e.originalEvent.timeStamp : 0;
-    if (rulerOn) { rulerTap(e.lngLat); return; }
+    // Toucher la cible pose le point exactement dessous
+    const ll = viseurPt && Math.hypot(e.point.x - viseurPt.x, e.point.y - viseurPt.y) < 36 ? map.unproject([viseurPt.x, viseurPt.y]) : e.lngLat;
+    if (rulerOn) { rulerTap(ll); return; }
     if (tideOn) { tideTap(e.lngLat); return; } // en mode marée, toucher la carte choisit le lieu
     if (wxOn) return; // en mode météo, toucher la carte ne pose rien
     if (!start) setPoint('start', e.lngLat);
-    else if (!end) { addVia({ lat: e.lngLat.lat, lon: e.lngLat.lng }); clearResult(); refresh(); }
+    else if (!end) { addVia({ lat: ll.lat, lon: ll.lng }); clearResult(); refresh(); }
     // route fermée : toucher la carte ne change plus rien (on peut zoomer et se déplacer)
   });
   // Double clic sur PC : pose le dernier point et ferme la route
@@ -2785,7 +2788,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=247'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=248'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3175,6 +3178,28 @@
     btn.type = 'button';
     const inp = box.querySelector('input'), err = box.querySelector('p');
     let here = null, mid = [0, 0];
+    // Pointillé du dernier point jusqu'à la cible
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), line = document.createElementNS(NS, 'line');
+    svg.id = 'viseur-trait'; svg.appendChild(line); map.getCanvasContainer().insertBefore(svg, map.getCanvas().nextSibling); // sous les points
+    const hint = document.createElement('small'); hint.textContent = 'Touchez la cible pour poser';
+    chip.appendChild(hint);
+    function trait(m, x, y) {
+      let o = null;
+      if (!fine && !wxOn && !tideOn) {
+        if (rulerOn) { if (rA && !rB) o = rA.getLngLat(); }
+        else if (start && !end) { const p = vias.length ? vias[vias.length - 1].p : start; o = [p.lon, p.lat]; }
+      }
+      const q = o && map.project(o);
+      const far = !!q && Math.hypot(q.x - x, q.y - y) > 16;
+      viseurPt = far ? { x, y } : null;
+      svg.style.display = far ? '' : 'none';
+      hint.hidden = !far;
+      chip.querySelector('em').style.visibility = o && !far ? 'hidden' : '';
+      if (!far) return;
+      svg.classList.toggle('mesure', rulerOn);
+      line.setAttribute('x1', q.x); line.setAttribute('y1', q.y);
+      line.setAttribute('x2', x); line.setAttribute('y2', y);
+    }
     const on = () => true; // tous les modes
     const txt = ll => fmtPos({ lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 });
     // Distance et cap depuis le dernier point posé (avant de poser le suivant)
@@ -3223,6 +3248,7 @@
       const ll = map.unproject([x, y]), d = leg(ll);
       chip.querySelector('b').textContent = txt(ll);
       const em = chip.querySelector('em'); em.textContent = d; em.hidden = !d;
+      trait(m, x, y);
     }
     // Lit « 43 12,5 N 5 20,3 E », « 14°21' N 60°36' O » ou « 43.2083 5.3383 »
     function parse(t) {
@@ -4631,7 +4657,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=247`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=248`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
