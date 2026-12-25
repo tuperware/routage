@@ -1688,7 +1688,7 @@
       if (!t0 || moved || Date.now() - t0 > 900) { prev = null; t0 = 0; return; }
       const now = Date.now(), gap = prev ? t0 - prev.t : 1e9; t0 = 0;
       // intervalle entre la fin du 1er toucher et le début du 2e
-      if (prev && gap < 600 && Math.hypot(x0 - prev.x, y0 - prev.y) < 70 && start && !end && vias.length && !rulerOn && !wxOn && !tideOn) {
+      if (prev && gap < 600 && Math.hypot(x0 - prev.x, y0 - prev.y) < 70 && start && !end && vias.length && !rulerOn && !wxOn && !tideOn && !document.body.classList.contains('no-panel')) {
         tapHold = now + 800; prev = null; closeRoute(); return;
       }
       prev = { t: now, x: x0, y: y0 };
@@ -1704,13 +1704,14 @@
     if (rulerOn) { rulerTap(ll); return; }
     if (tideOn) { tideTap(e.lngLat); return; } // en mode marée, toucher la carte choisit le lieu
     if (wxOn) return; // en mode météo, toucher la carte ne pose rien
+    if (document.body.classList.contains('no-panel')) return; // Routage éteint : on consulte, rien ne se pose
     if (!start) setPoint('start', e.lngLat);
     else if (!end) { addVia({ lat: ll.lat, lon: ll.lng }); clearResult(); refresh(); }
     // route fermée : toucher la carte ne change plus rien (on peut zoomer et se déplacer)
   });
   // Double clic sur PC : pose le dernier point et ferme la route
   map.on('dblclick', e => {
-    if (rulerOn || wxOn || tideOn || !start || end || !vias.length) return;
+    if (rulerOn || wxOn || tideOn || !start || end || !vias.length || document.body.classList.contains('no-panel')) return;
     e.preventDefault(); closeRoute();
   });
 
@@ -2788,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=250'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=251'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3187,7 +3188,7 @@
       let o = null;
       if (!fine && !wxOn && !tideOn) {
         if (rulerOn) { if (rA && !rB) o = rA.getLngLat(); }
-        else if (start && !end) { const p = vias.length ? vias[vias.length - 1].p : start; o = [p.lon, p.lat]; }
+        else if (start && !end && !document.body.classList.contains('no-panel')) { const p = vias.length ? vias[vias.length - 1].p : start; o = [p.lon, p.lat]; }
       }
       const q = o && map.project(o);
       const far = !!q && Math.hypot(q.x - x, q.y - y) > 16;
@@ -3210,7 +3211,7 @@
         const o = rA.getLngLat(), p = { lat: o.lat, lon: ((o.lng + 540) % 360) - 180 }, q = { lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 };
         return `${distTxt(distNm(p, q))} · cap ${String(Math.round(bearing(p, q)) % 360).padStart(3, '0')}°`;
       }
-      if (wxOn || tideOn || !start || end) return '';
+      if (wxOn || tideOn || !start || end || document.body.classList.contains('no-panel')) return '';
       const a = vias.length ? vias[vias.length - 1].p : start, b = { lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 };
       return `${distTxt(distNm(a, b))} · cap ${Math.round(bearing(a, b)) % 360}°`;
     };
@@ -4740,7 +4741,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=250`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=251`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
