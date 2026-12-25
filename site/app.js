@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=253'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=254'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3429,7 +3429,7 @@
       if (map.getSource('cachevue')) map.getSource('cachevue').setData(data);
       else if (actif) {
         map.addSource('cachevue', { type: 'geojson', data });
-        map.addLayer({ id: 'cachevue', type: 'fill', source: 'cachevue', paint: { 'fill-color': '#16a05d', 'fill-opacity': 0.26, 'fill-outline-color': '#0b6b3c' } });
+        map.addLayer({ id: 'cachevue', type: 'fill', source: 'cachevue', paint: { 'fill-color': '#4fae86', 'fill-opacity': 0.12, 'fill-antialias': false } });
       }
     }
     let attente = 0;
@@ -4750,7 +4750,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=253`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=254`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
