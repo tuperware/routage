@@ -848,3 +848,17 @@ body.wx #cache-choix,body.ruler #cache-choix{display:none}
 .ask form { display: flex; gap: 10px; margin-top: 16px; }
 .ask button { flex: 1; min-height: 48px; font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); cursor: pointer; }
 .ask button.oui { background: #a5231b; border-color: #a5231b; color: #fff; }
+
+/* Zoom : des boutons pour les gros doigts */
+.maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out { width: 46px; height: 46px; }
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { background-size: 30px 30px; }
+.wave-fab { top: 112px; }
+.wave-scale { right: 64px; max-width: calc(100vw - 74px); }
+/* Tablette et PC : la barre de droite se lit sans lunettes */
+@media (min-width: 721px) and (min-height: 601px) {
+  .wave-fab .fab-btn, .wave-fab.mini .fab-btn { width: 72px; min-height: clamp(46px, calc((100vh - 190px) / 9), 66px); padding: 3px 0; gap: 3px; font-size: 13.5px; }
+  .wave-fab .fab-btn svg { width: 24px; height: 24px; }
+  .wx-bar { width: min(640px, calc(100vw - 466px)); }
+  body.no-panel .wx-bar { width: min(640px, calc(100vw - 118px)); }
+  .tide-box, .ruler-box { right: 92px; }
+}
