@@ -89,9 +89,59 @@ async function preparer() {
   await Promise.allSettled([`${OFM}/styles/positron`, `${OFM}/planet`, `${OW}/seamap/style.json`, 'land/index.json', ...polices, ...lutins].map(a => prendre(a)));
 }
 
+// ---------- Fond de carte : pour ne pas avoir une carte vide sans internet ----------
+// « fond-monde » : la version légère gardée d'office ; « fond-vu » : ce que vous avez regardé
+const RELIEF = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
+const fond = u => (u.origin === OFM && /^\/(planet\/.+\.pbf|natural_earth\/.+\.png)$/.test(u.pathname)) || u.href.startsWith(RELIEF);
+// L'adresse des tuiles change à chaque mise à jour du fond : on les range sans ce numéro
+const cleFond = a => a.replace(/(\/planet\/)[^/]+\/(?=\d+\/\d+\/\d+\.pbf)/, '$1');
+async function servirFond(e) {
+  const a = e.request.url, cle = cleFond(a);
+  try {
+    const r = await fetch(a, { mode: 'cors', credentials: 'omit' });
+    if (r.ok) e.waitUntil((async copie => {
+      if (await (await caches.open('fond-monde')).match(cle)) return;
+      const c = await caches.open('fond-vu');
+      await c.put(cle, copie);
+      if (++vus % 100 === 0) { const k = await c.keys(); for (let i = 0; i < k.length - 1200; i++) await c.delete(k[i]); }
+    })(r.clone()).catch(() => {}));
+    return r;
+  } catch (err) {
+    const c = await caches.match(cle);
+    if (c) return c;
+    throw err;
+  }
+}
+let vus = 0, enCours = null;
+async function preparerFond() {
+  const c = await caches.open('fond-monde');
+  const tj = await (await demander(`${OFM}/planet`)).json(), modele = tj.tiles[0];
+  const X = (l, n) => Math.min(n - 1, Math.floor((l + 180) / 360 * n));
+  const Y = (a, n) => Math.floor((1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * n);
+  const liste = [];
+  // Le monde en vue large, puis l'Europe et la Méditerranée en vue moyenne
+  for (let z = 0; z <= 5; z++) {
+    const n = 2 ** z, [o, est, sud, nord] = z <= 2 ? [-180, 179.9, -85, 85] : [-20, 37, 28, 55];
+    for (let x = X(o, n); x <= X(est, n); x++) for (let y = Y(nord, n); y <= Y(sud, n); y++)
+      liste.push(modele.replace('{z}', z).replace('{x}', x).replace('{y}', y), `${RELIEF}/${z}/${x}/${y}.png`);
+  }
+  let i = 0;
+  const un = async () => {
+    while (i < liste.length) {
+      const a = liste[i++], cle = cleFond(a);
+      try { if (!(await c.match(cle))) { const r = await demander(a); if (r.ok) await c.put(cle, r); } } catch (err) { /* au prochain démarrage */ }
+    }
+  };
+  await Promise.all([un(), un(), un(), un()]);
+}
+self.addEventListener('message', e => {
+  if (e.data === 'fond') e.waitUntil(enCours || (enCours = preparerFond().catch(() => {}).finally(() => { enCours = null; })));
+});
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const adresse = new URL(e.request.url);
+  if (fond(adresse)) { e.respondWith(servirFond(e)); return; }
   if (appli(adresse)) { e.respondWith(servir(e, adresse)); return; }
   if (!ON || !HOTES.includes(adresse.hostname)) return;
   // Fonds et dangers lus par le calcul de route : toujours demandés, même en « En cache » (le cache seulement sans réseau)
@@ -111,7 +161,8 @@ self.addEventListener('fetch', e => {
   }
   const reseau = fetch(e.request);
   e.waitUntil(reseau.then(r => r.status === 200 && r.type !== 'opaque' ? garder(e.request, r.clone()) : null).catch(() => {}));
-  if (REGLAGE.get('cartes') === '0') { e.respondWith(reseau.then(r => r.clone())); return; }
+  // « En ligne » : internet ; sans réseau du tout, les cartes gardées plutôt que rien
+  if (REGLAGE.get('cartes') === '0') { e.respondWith(reseau.then(r => r.clone()).catch(async err => { const c = await (await caches.open(CACHE)).match(e.request); if (c) return c; throw err; })); return; }
   e.respondWith((async () => {
     const enCache = () => caches.open(CACHE).then(c => c.match(e.request));
     // Réseau faible : au bout de 6 s, la carte en cache s'il y en a une
