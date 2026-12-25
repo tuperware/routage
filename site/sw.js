@@ -27,6 +27,16 @@ async function garder(req, rep) {
 
 self.addEventListener('fetch', e => {
   if (!ON || e.request.method !== 'GET' || !HOTES.includes(new URL(e.request.url).hostname)) return;
+  // Fonds et dangers lus par le calcul de route : toujours demandés, même en « En cache » (le cache seulement sans réseau)
+  const url = new URL(e.request.url);
+  if (url.searchParams.has('calcul')) {
+    url.searchParams.delete('calcul');
+    e.respondWith(fetch(e.request).then(async r => {
+      if (!SEUL && r.status === 200) e.waitUntil(garder(url.href, r.clone()).catch(() => {}));
+      return r;
+    }).catch(async err => { const c = await (await caches.open(CACHE)).match(url.href); if (c) return c; throw err; }));
+    return;
+  }
   if (SEUL) {
     // Une carte absente du cache reste vide ; le style et les polices passent encore par internet
     e.respondWith(caches.open(CACHE).then(c => c.match(e.request)).then(r => r || (tuile(new URL(e.request.url)) ? new Response(null, { status: 404 }) : fetch(e.request))));

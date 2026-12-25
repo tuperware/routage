@@ -523,7 +523,7 @@
     const [x, y] = k.split('/');
     const h = { e: null, pts: [], m: null, dm: null };
     const dem = (async () => {
-      const r = await fetch(`https://tiles.openwaters.io/seascape/10/${x}/${y}.webp`);
+      const r = await fetch(`https://tiles.openwaters.io/seascape/10/${x}/${y}.webp?calcul=1`);
       if (!r.ok) return;
       const bm = await createImageBitmap(await r.blob());
       const c = document.createElement('canvas'); c.width = c.height = FN;
@@ -533,7 +533,7 @@
       h.e = e;
     })().catch(() => {});
     const mk = (async () => {
-      const r = await fetch(`https://tiles.openwaters.io/seamap/10/${x}/${y}.pbf`);
+      const r = await fetch(`https://tiles.openwaters.io/seamap/10/${x}/${y}.pbf?calcul=1`);
       if (!r.ok) return;
       for (const q of mvtPoints(await r.arrayBuffer(), 'seamark')) {
         const t = String(q.pr.type || ''), fam = String(q.pr.family || ''), cat = String(q.pr.category || '');
@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=257'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=258'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -4803,7 +4803,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=257`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=258`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
