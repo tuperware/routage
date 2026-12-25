@@ -1,6 +1,7 @@
 // Service worker : rend l'app installable et garde les cartes marines consultées (sw.js?cartes=N).
 // cartes=0 : en ligne (internet seul, ce qui est affiché est gardé) ; cartes=1 : les deux (internet, puis cache) ;
 // cartes=2 : cache seul ; mo = volume choisi
+// L'application elle-même est aussi gardée (cache « appli-v1 »), pour s'ouvrir sans internet.
 const REGLAGE = new URL(self.location).searchParams;
 const ON = REGLAGE.has('cartes'), SEUL = REGLAGE.get('cartes') === '2';
 const CACHE = 'cartes-v1', MAX = (+REGLAGE.get('mo') || 200) * 1024 * 1024;
@@ -8,7 +9,7 @@ const tuile = u => /\/\d+\/\d+\/\d+(\.\w+)?$/.test(u.pathname) || /[?&](bbox|til
 const HOTES = ['tiles.openwaters.io', 'tiles.openseamap.org', 'ows.emodnet-bathymetry.eu', 'data.geopf.fr', 'ideihm.covam.es',
   'gis.charttools.noaa.gov', 'idem.marinha.mil.br', 'cache.kartverket.no', 'julkinen.traficom.fi', 'gis.lmi.is',
   'geokatalog.sjofartsverket.se', 'enc.hidrografico.pt', 'tiles.arcgis.com', 'egisp.dfo-mpo.gc.ca'];
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(preparer().catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 let ajouts = 0;
@@ -25,8 +26,74 @@ async function garder(req, rep) {
   if (++ajouts % 200 === 0) await elaguer(c);
 }
 
+// ---------- L'application elle-même ----------
+const APPLI = 'appli-v1';
+const OFM = 'https://tiles.openfreemap.org', OW = 'https://tiles.openwaters.io';
+// Ce qui ne change jamais à adresse égale : le cache d'abord
+const fige = u => u.hostname === 'unpkg.com' || u.hostname === 'cdn.fontshare.com';
+const appli = u => (u.origin === self.location.origin && !/\/sauvegarde\/|\/sw\.js$/.test(u.pathname)) || fige(u)
+  || u.hostname === 'api.fontshare.com'
+  || (u.origin === OFM && (/^\/(styles|fonts|sprites)\//.test(u.pathname) || u.pathname === '/planet'))
+  || (u.origin === OW && /^\/seamap\/(style\.json$|sprites\/)/.test(u.pathname));
+const demander = req => new URL(req.url || req, self.location).origin === self.location.origin
+  ? fetch(req) : fetch(req.url || req, { mode: 'cors', credentials: 'omit' });
+// La page est gardée sous une seule adresse ; une nouvelle version d'un fichier remplace l'ancienne
+async function ranger(cle, rep) {
+  const c = await caches.open(APPLI), u = new URL(cle, self.location);
+  await c.put(cle, rep);
+  if (u.origin === self.location.origin && u.search) {
+    for (const k of await c.keys()) { const v = new URL(k.url); if (v.pathname === u.pathname && v.origin === u.origin && v.search !== u.search) await c.delete(k); }
+  }
+}
+async function servir(e, url) {
+  const req = e.request, page = req.mode === 'navigate';
+  const cle = page ? new URL('./', self.location).href : url.href;
+  const c = await caches.open(APPLI), garde = await c.match(cle);
+  if (garde && fige(url)) return garde;
+  const reseau = demander(req).then(r => {
+    if (r.ok) e.waitUntil(ranger(cle, r.clone()).catch(() => {}));
+    return r;
+  });
+  e.waitUntil(reseau.catch(() => {}));
+  // Réseau faible : au bout de 5 s, la copie gardée
+  const lent = new Promise(ok => setTimeout(ok, 5000)).then(() => garde || reseau);
+  try { return await Promise.race([reseau.then(r => r.clone()), lent]); }
+  catch (err) {
+    // Sans réseau : la copie exacte, sinon une version précédente du même fichier
+    const r = garde || (url.origin === self.location.origin && await c.match(url.href, { ignoreSearch: true }));
+    if (r) return r;
+    throw err;
+  }
+}
+// À l'installation : la page, ses fichiers, les polices et la description du fond de carte
+async function preparer() {
+  const c = await caches.open(APPLI);
+  const prendre = async (a, frais) => {
+    const u = new URL(a, self.location).href, deja = !frais && await c.match(u);
+    if (deja) return deja.text();
+    // « text/html » : dans l'application Android, la page est ainsi préparée comme à l'ouverture
+    const r = await demander(frais ? new Request(u, { headers: { Accept: 'text/html' } }) : u);
+    if (!r.ok) return '';
+    const copie = r.clone(); await ranger(u, r); return copie.text();
+  };
+  const html = await prendre('./', true);
+  const liens = [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'))
+    .filter(a => a !== 'https://api.fontshare.com');
+  await Promise.allSettled(liens.map(async a => {
+    const texte = await prendre(a);
+    if (a.includes('fontshare.com/v2/css')) await Promise.allSettled([...texte.matchAll(/url\(['"]?([^'")]+\.woff2)/g)].map(m => prendre(new URL(m[1], new URL(a, self.location)).href)));
+  }));
+  const polices = ['Noto Sans Regular', 'Noto Sans Bold', 'Noto Sans Italic'].map(f => `${OFM}/fonts/${encodeURIComponent(f)}/0-255.pbf`);
+  const lutins = [`${OFM}/sprites/ofm_f384/ofm`, `${OW}/seamap/sprites/freenauticalchart`]
+    .flatMap(b => ['.json', '.png', '@2x.json', '@2x.png'].map(x => b + x));
+  await Promise.allSettled([`${OFM}/styles/positron`, `${OFM}/planet`, `${OW}/seamap/style.json`, 'land/index.json', ...polices, ...lutins].map(a => prendre(a)));
+}
+
 self.addEventListener('fetch', e => {
-  if (!ON || e.request.method !== 'GET' || !HOTES.includes(new URL(e.request.url).hostname)) return;
+  if (e.request.method !== 'GET') return;
+  const adresse = new URL(e.request.url);
+  if (appli(adresse)) { e.respondWith(servir(e, adresse)); return; }
+  if (!ON || !HOTES.includes(adresse.hostname)) return;
   // Fonds et dangers lus par le calcul de route : toujours demandés, même en « En cache » (le cache seulement sans réseau)
   const url = new URL(e.request.url);
   if (url.searchParams.has('calcul')) {
