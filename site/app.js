@@ -1963,6 +1963,8 @@
   }
   map.on('zoom', sizeBoat);
 
+  // Carte seule à l'ouverture : les crédits restent repliés sous le bouton « i »
+  map.once('load', () => { const c = document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact'); if (c) { c.classList.remove('maplibregl-compact-show'); c.removeAttribute('open'); } });
   map.on('load', () => {
     addRelief();
     const SZ = BIG() ? 1.4 : 1;
@@ -2789,7 +2791,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=259'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=260'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -4736,11 +4738,14 @@
   setMenu.addEventListener('click', e => { if (e.target === setMenu) setOpen(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !setMenu.hidden) setOpen(false); });
   // Volet Routage : affiché ou caché par le bouton Routage de la barre de droite
+  // À l'ouverture : carte seule, aucun bouton allumé ; la première fois, le volet s'ouvre replié
+  let premier = true;
   el('route-btn').addEventListener('click', () => {
     const off = !document.body.classList.contains('no-panel');
     document.body.classList.toggle('no-panel', off);
     el('route-btn').setAttribute('aria-pressed', String(!off));
-    if (!off && isMobile()) setSheet(true);
+    if (!off && isMobile() && !premier) setSheet(true);
+    premier = false;
   });
   el('o-x-file').addEventListener('click', () => { el('o-x-pick').hidden = true; el('o-file').click(); });
   // Exemple : polaire Oceanis 43 de la bibliothèque OpenCPN Weather Routing (GPL-3.0)
@@ -4803,7 +4808,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=259`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=260`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
@@ -4910,6 +4915,7 @@
       const line = o && traceLine(o);
       if (!o || !o.pts || o.pts.length < 2 || !line || line.length < 2) return false;
       el('reset').click();
+      if (document.body.classList.contains('no-panel')) el('route-btn').click(); // ouvrir une trace allume Routage
       const P = o.pts;
       setPoint('start', { lat: P[0][0], lng: P[0][1] });
       P.slice(1, -1).forEach(q => addVia({ lat: q[0], lon: q[1] }));

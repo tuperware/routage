@@ -7,14 +7,14 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=259" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=259">
+<link href="style.css?v=260" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=260">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=259">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=260">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
-<body>
+<body class="no-panel">
 <div id="map" aria-label="Carte"></div>
 <div class="wave-scale" id="wave-legend" hidden>
   <span><i style="background:#40aacd"></i>0,5</span><span><i style="background:#1e78be"></i>1</span><span><i style="background:#2846aa"></i>1,5</span><span><i style="background:#f2be28"></i>2</span><span><i style="background:#ee781e"></i>3</span><span><i style="background:#d63223"></i>4</span><span><i style="background:#82143c"></i>6 m</span>
@@ -173,7 +173,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Retirer point</span>
   </button>
-  <button type="button" class="fab-btn" id="route-btn" aria-pressed="true" aria-label="Afficher le volet Routage">
+  <button type="button" class="fab-btn" id="route-btn" aria-pressed="false" aria-label="Afficher le volet Routage">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.2 16.6C12 14 8 9.5 12.5 8.2l4.2-1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 2.4"/></svg>
     <span>Routage</span>
   </button>
@@ -414,8 +414,8 @@
 </aside>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=259"></script>
-<script src="reefs.js?v=259"></script>
+<script src="polar.js?v=260"></script>
+<script src="reefs.js?v=260"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -429,6 +429,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=259"></script>
+<script src="app.js?v=260"></script>
 </body>
 </html>
