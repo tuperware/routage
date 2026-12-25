@@ -2791,7 +2791,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=260'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=261'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3265,6 +3265,9 @@
         else if (r.top > m.top + 200) by = Math.min(by, r.top - 52);
       }
       btn.style.left = `${bx}px`; btn.style.top = `${by}px`;
+      // Le choix du cache suit le bouton, pour ne jamais le recouvrir
+      const cc = document.getElementById('cache-choix');
+      if (cc) { cc.style.left = `${bx}px`; cc.style.top = `${isMobile() ? by + btn.offsetHeight + 8 : by - 58}px`; }
       box.style.left = `${isMobile() ? m.left + 10 : m.left + m.width / 2 - 165}px`; box.style.top = `${isMobile() ? by + 52 : by - 70}px`;
       const ll = map.unproject([x, y]), d = leg(ll);
       chip.querySelector('b').textContent = txt(ll);
@@ -4808,7 +4811,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=260`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=261`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
