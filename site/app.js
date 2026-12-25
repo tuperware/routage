@@ -2785,7 +2785,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=243'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=245'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3165,7 +3165,7 @@
   const panel = el('panel'), handle = el('sheet-handle');
   const isMobile = () => window.matchMedia('(max-width: 720px)').matches;
   // ---------- Viseur : coordonnées avant de poser un point ----------
-  // Visible en mode Météo et en Routage (avant et après le calcul). Ne pose jamais de point.
+  // Visible dans tous les modes. Ne pose jamais de point.
   {
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; e.hidden = true; document.body.appendChild(e); return e; };
@@ -3174,31 +3174,44 @@
     const curs = mk('div', 'viseur-curs', '');
     btn.type = 'button';
     const inp = box.querySelector('input'), err = box.querySelector('p');
-    let here = null;
-    const on = () => !rulerOn && !tideOn;
+    let here = null, mid = [0, 0];
+    const on = () => true; // tous les modes
     const txt = ll => fmtPos({ lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 });
     // Distance et cap depuis le dernier point posé (avant de poser le suivant)
     const leg = ll => {
-      if (wxOn || !start || end) return '';
+      if (wxOn || rulerOn || tideOn || !start || end) return '';
       const a = vias.length ? vias[vias.length - 1].p : start, b = { lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 };
       return `${distTxt(distNm(a, b))} · cap ${Math.round(bearing(a, b)) % 360}°`;
     };
     function place() {
       const show = on();
-      cross.hidden = btn.hidden = !show; chip.hidden = !show || fine;
+      btn.hidden = !show; chip.hidden = !show || fine;
+      // Sur PC, la croix remplace la flèche de la souris et la suit
+      cross.hidden = !show || (fine && curs.hidden);
+      document.body.classList.toggle('viseur-on', show && fine);
       if (!show) { box.hidden = true; curs.hidden = true; return; }
+      
       // Centre de la partie visible de la carte (au-dessus du volet ou de la barre météo)
       const m = map.getContainer().getBoundingClientRect();
       let bottom = m.bottom;
-      if (isMobile()) for (const q of [el('wx-bar'), document.querySelector('.sheet, #panel, .panel')]) {
+      if (isMobile()) for (const q of [el('wx-bar'), el('tide-box'), el('ruler-box'), document.querySelector('.sheet, #panel, .panel')]) {
         if (!q || q.hidden) continue;
         const r = q.getBoundingClientRect(); if (r.height && r.top > m.top + 120) bottom = Math.min(bottom, r.top);
       }
       const x = m.width / 2, y = (bottom - m.top) / 2;
-      cross.style.left = chip.style.left = `${m.left + x}px`;
-      cross.style.top = `${m.top + y}px`; chip.style.top = `${m.top + y + 30}px`;
+      mid = [x, y]; chip.style.left = `${m.left + x}px`;
+      chip.style.top = `${m.top + y + 30}px`;
+      if (!fine) { cross.style.left = `${m.left + x}px`; cross.style.top = `${m.top + y}px`; }
       // Le bouton de saisie reste hors du centre pour ne pas gêner la pose des points
-      const bw = btn.offsetWidth, bx = isMobile() ? m.left + 10 : m.left + m.width / 2 - bw / 2, by = isMobile() ? m.top + 10 : m.bottom - 84;
+      // PC : en bas, au-dessus des bandeaux. Téléphone : en haut, sous ce qui occupe déjà le coin
+      const bw = btn.offsetWidth, bx = isMobile() ? m.left + 10 : m.left + m.width / 2 - bw / 2;
+      let by = isMobile() ? m.top + 10 : m.bottom - 84;
+      for (const id of ['chart-legend', 'wx-bar', 'tide-box', 'ruler-box']) {
+        const r = el(id).getBoundingClientRect();
+        if (!r.height) continue;
+        if (isMobile()) { if (r.top < m.top + 150) by = Math.max(by, r.bottom + 8); }
+        else if (r.top > m.top + 200) by = Math.min(by, r.top - 52);
+      }
       btn.style.left = `${bx}px`; btn.style.top = `${by}px`;
       box.style.left = `${isMobile() ? m.left + 10 : m.left + m.width / 2 - 165}px`; box.style.top = `${isMobile() ? by + 52 : by - 70}px`;
       const ll = map.unproject([x, y]), d = leg(ll);
@@ -3229,13 +3242,13 @@
       if (here) here.remove();
       const dot = document.createElement('div'); dot.className = 'viseur-ici';
       here = new maplibregl.Marker({ element: dot }).setLngLat(ll).addTo(map);
-      const x = parseFloat(cross.style.left) - map.getContainer().getBoundingClientRect().left, y = parseFloat(cross.style.top) - map.getContainer().getBoundingClientRect().top;
+      const [x, y] = mid;
       const c = map.getContainer();
       map.easeTo({ center: ll, offset: [x - c.clientWidth / 2, y - c.clientHeight / 2], zoom: Math.max(map.getZoom(), 9), duration: 600 });
     });
     if (fine) {
-      map.on('mousemove', e => { if (!on()) return; curs.hidden = false; const d = leg(e.lngLat); curs.textContent = d ? `${txt(e.lngLat)}\n${d}` : txt(e.lngLat); curs.style.left = `${e.originalEvent.clientX + 14}px`; curs.style.top = `${e.originalEvent.clientY + 16}px`; });
-      map.on('mouseout', () => { curs.hidden = true; });
+      map.on('mousemove', e => { if (!on()) return; curs.hidden = cross.hidden = false; document.body.classList.add('viseur-on'); cross.style.left = `${e.originalEvent.clientX}px`; cross.style.top = `${e.originalEvent.clientY}px`; const d = leg(e.lngLat); curs.textContent = d ? `${txt(e.lngLat)}\n${d}` : txt(e.lngLat); curs.style.left = `${e.originalEvent.clientX + 14}px`; curs.style.top = `${e.originalEvent.clientY + 16}px`; });
+      map.on('mouseout', () => { curs.hidden = cross.hidden = true; });
       document.body.classList.add('souris');
     }
     let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
@@ -4612,7 +4625,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=243`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=245`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -784,7 +784,7 @@ body.no-panel .panel { display: none; }
 #viseur-saisir{position:fixed;z-index:4;min-height:44px;padding:0 14px;background:#fff;border:1px solid #c9d3df;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:inherit;font-size:14px;font-weight:600;color:#1f5f8b;white-space:nowrap;cursor:pointer}
 #viseur-saisir[hidden]{display:none}
 #viseur-ll b{display:block;font-size:16px}
-body.souris #viseur{display:none}
+body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-container canvas{cursor:none}
 #viseur-curs{position:fixed;z-index:6;pointer-events:none;padding:3px 8px;background:#fff;border:1px solid #c9d3df;border-radius:8px;font-size:13px;font-weight:600;color:#16243a;white-space:nowrap}
 #viseur-form{position:fixed;z-index:7;display:flex;flex-wrap:wrap;gap:6px;width:min(330px,90vw);padding:8px;background:#fff;border:1px solid #c9d3df;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.2)}
 #viseur-form input{flex:1;min-width:0;min-height:44px;padding:0 10px;font:inherit;font-size:16px;border:1px solid #c9d3df;border-radius:8px}
