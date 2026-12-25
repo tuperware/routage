@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=258'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=259'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3350,7 +3350,7 @@
     const garderChoix = (n, v) => { document.cookie = `${n}=${v}; Max-Age=31536000; Path=/; Secure; SameSite=Lax`; };
     box.value = dispo ? lire('tiki_cache', '0') : '0';
     volume.value = lire('tiki_cache_mo', '200');
-    const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(box.value === '0' ? 'sw.js' : `sw.js?cartes=${box.value}&mo=${volume.value}`).catch(() => {}); };
+    const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(`sw.js?cartes=${box.value}&mo=${volume.value}`).catch(() => {}); };
     // Le même choix que dans les réglages, posé sur la carte quand la carte marine est allumée
     const choix = document.createElement('div'); choix.id = 'cache-choix'; choix.className = 'chart-seg'; choix.hidden = true;
     choix.setAttribute('role', 'group'); choix.setAttribute('aria-label', 'Origine de la carte');
@@ -3359,7 +3359,7 @@
     }
     document.body.appendChild(choix);
     const rappel = () => {
-      el('cache-aide').textContent = ['La carte vient d’internet, rien n’est gardé', 'La carte d’internet, avec vos zones gardées en jaune', 'Seulement ce qui est gardé, les trous en gris'][+box.value];
+      el('cache-aide').textContent = ['La carte vient d’internet, ce que vous regardez est gardé', 'La carte d’internet, avec vos zones gardées en jaune', 'Seulement ce qui est gardé, les trous en gris'][+box.value];
       choix.hidden = !(dispo && chartOn);
       if (choix.hidden) return;
       for (const b of choix.children) b.setAttribute('aria-pressed', String(b.dataset.v === box.value));
@@ -4803,7 +4803,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=258`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=259`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -1,6 +1,6 @@
-// Service worker : rend l'app installable. Si « Cartes en cache » est activé (sw.js?cartes=1),
-// les cartes marines consultées sont gardées : internet d'abord, le cache quand le réseau manque.
-// cartes=1 : les deux (internet, puis cache) ; cartes=2 : cache seul ; mo = volume choisi
+// Service worker : rend l'app installable et garde les cartes marines consultées (sw.js?cartes=N).
+// cartes=0 : en ligne (internet seul, ce qui est affiché est gardé) ; cartes=1 : les deux (internet, puis cache) ;
+// cartes=2 : cache seul ; mo = volume choisi
 const REGLAGE = new URL(self.location).searchParams;
 const ON = REGLAGE.has('cartes'), SEUL = REGLAGE.get('cartes') === '2';
 const CACHE = 'cartes-v1', MAX = (+REGLAGE.get('mo') || 200) * 1024 * 1024;
@@ -44,6 +44,7 @@ self.addEventListener('fetch', e => {
   }
   const reseau = fetch(e.request);
   e.waitUntil(reseau.then(r => r.status === 200 && r.type !== 'opaque' ? garder(e.request, r.clone()) : null).catch(() => {}));
+  if (REGLAGE.get('cartes') === '0') { e.respondWith(reseau.then(r => r.clone())); return; }
   e.respondWith((async () => {
     const enCache = () => caches.open(CACHE).then(c => c.match(e.request));
     // Réseau faible : au bout de 6 s, la carte en cache s'il y en a une
