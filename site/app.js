@@ -2788,7 +2788,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=249'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=250'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3340,7 +3340,70 @@
       sw();
       if (box.checked && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     });
-    vider.addEventListener('click', async () => { await caches.delete('cartes-v1'); mesurer(); });
+    vider.addEventListener('click', async () => { await caches.delete('cartes-v1'); mesurer(); voir(); });
+
+    // ---------- Vue du cache : une teinte par zone enregistrée ----------
+    const vue = el('o-voircache');
+    const puce = document.createElement('button'); puce.type = 'button'; puce.id = 'cache-puce'; puce.hidden = true; document.body.appendChild(puce);
+    const HOTE = { sea: 'tiles.openwaters.io', shom: 'data.geopf.fr', ihm: 'ideihm.covam.es', noaa: 'gis.charttools.noaa.gov', bra: 'idem.marinha.mil.br',
+      nor: 'cache.kartverket.no', fin: 'julkinen.traficom.fi', isl: 'gis.lmi.is', swe: 'geokatalog.sjofartsverket.se', por: 'enc.hidrografico.pt',
+      cro: 'tiles.arcgis.com', can: 'egisp.dfo-mpo.gc.ca', osm: 'ows.emodnet-bathymetry.eu tiles.openseamap.org' };
+    const DEMI = 20037508.342789244, lonM = x => x / DEMI * 180, latM = y => Math.atan(Math.sinh(y / DEMI * Math.PI)) * 180 / Math.PI;
+    // Emprise d'une carte en cache d'après son adresse : [zoom, ouest, sud, est, nord]
+    function emprise(u) {
+      const q = new Map([...u.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+      let x, y, z;
+      if (q.has('bbox')) {
+        const [a, b, c, d] = q.get('bbox').split(',').map(Number);
+        if (![a, b, c, d].every(Number.isFinite)) return null;
+        return [Math.round(Math.log2(2 * DEMI / (c - a))), lonM(a), latM(b), lonM(c), latM(d)];
+      }
+      if (q.has('tilematrix')) { z = +q.get('tilematrix'); x = +q.get('tilecol'); y = +q.get('tilerow'); }
+      else {
+        const m = u.pathname.match(/\/(\d+)\/(\d+)\/(\d+)(\.\w+)?$/);
+        if (!m) return null;
+        z = +m[1]; x = +m[2]; y = +m[3];
+        // Ces services écrivent la ligne avant la colonne
+        if (/kartverket|ideihm|traficom|arcgis/.test(u.hostname)) [x, y] = [y, x];
+      }
+      const n = 2 ** z, lat = v => latM(DEMI * (1 - 2 * v / n));
+      return [z, x / n * 360 - 180, lat(y + 1), (x + 1) / n * 360 - 180, lat(y)];
+    }
+    let tour = 0;
+    async function voir() {
+      const n = ++tour, actif = vue.checked;
+      puce.hidden = !actif;
+      const feats = [];
+      if (actif) {
+        const hotes = chartOn && HOTE[chartEff];
+        const lo = Math.min(Math.floor(map.getZoom()), 13), vus = new Set();
+        for (const k of await (await caches.open('cartes-v1')).keys()) {
+          const u = new URL(k.url);
+          if (hotes && !hotes.split(' ').includes(u.hostname)) continue;
+          const t = emprise(u);
+          if (!t || t[0] < lo || t[0] > lo + 1) continue; // le niveau de détail de l'écran
+          const [z, o, s0, e, nd] = t, id = `${z},${o},${s0}`;
+          if (vus.has(id)) continue;
+          vus.add(id);
+          feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[o, s0], [e, s0], [e, nd], [o, nd], [o, s0]]] } });
+        }
+        if (n !== tour) return;
+        puce.textContent = feats.length ? 'Cache en vert · Fermer' : 'Rien en cache à ce zoom · Fermer';
+        const b = el('viseur-saisir').getBoundingClientRect();
+        puce.style.left = `${b.left}px`; puce.style.top = `${isMobile() ? b.bottom + 8 : b.top - 52}px`;
+      }
+      const data = { type: 'FeatureCollection', features: feats };
+      if (map.getSource('cachevue')) map.getSource('cachevue').setData(data);
+      else if (actif) {
+        map.addSource('cachevue', { type: 'geojson', data });
+        map.addLayer({ id: 'cachevue', type: 'fill', source: 'cachevue', paint: { 'fill-color': '#16a05d', 'fill-opacity': 0.26, 'fill-outline-color': '#0b6b3c' } });
+      }
+    }
+    let attente = 0;
+    const revoir = () => { if (!vue.checked) return; clearTimeout(attente); attente = setTimeout(voir, 700); };
+    map.on('moveend', revoir); document.addEventListener('click', revoir);
+    vue.addEventListener('change', () => { if (vue.checked) el('o-close').click(); setTimeout(voir, 300); });
+    puce.addEventListener('click', () => { vue.checked = false; voir(); });
     el('set-btn').addEventListener('click', mesurer);
     sw();
   }
@@ -4677,7 +4740,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=249`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=250`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -806,3 +806,5 @@ body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-co
 #viseur-ll small{display:block;font-size:11px;font-weight:500;color:#5a6678}
 #viseur-ll small[hidden]{display:none}
 #cache-clear{min-height:44px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;color:var(--sea);background:#eef3f8;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer}
+#cache-puce{position:fixed;z-index:4;min-height:44px;padding:0 14px;font:inherit;font-size:13px;font-weight:600;color:#0b6b3c;background:#fff;border:1px solid #16a05d;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer;white-space:nowrap}
+#cache-puce[hidden]{display:none}
