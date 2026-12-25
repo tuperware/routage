@@ -518,24 +518,36 @@
     }
     return out;
   }
+  // Tuiles de fonds ou de dangers restées illisibles : redemandées au calcul suivant, et signalées
+  const hazFail = new Set();
+  async function lireHaz(url) {
+    for (let essai = 0; ; essai++) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (r.ok) return { status: r.status, data: await r.arrayBuffer() };
+        throw new Error('tuile ' + r.status);
+      } catch (e) {
+        if (essai >= 2) throw e;
+        await new Promise(ok => setTimeout(ok, 800 * (essai + 1)));
+      }
+    }
+  }
   async function loadHazTile(k) {
     if (haz.has(k)) return;
     const [x, y] = k.split('/');
     const h = { e: null, pts: [], m: null, dm: null };
     const dem = (async () => {
-      const r = await fetch(`https://tiles.openwaters.io/seascape/10/${x}/${y}.webp?calcul=1`);
-      if (!r.ok) return;
-      const bm = await createImageBitmap(await r.blob());
+      const r = await lireHaz(`https://tiles.openwaters.io/seascape/10/${x}/${y}.webp?calcul=1`);
+      const bm = await createImageBitmap(new Blob([r.data], { type: 'image/webp' }));
       const c = document.createElement('canvas'); c.width = c.height = FN;
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0, FN, FN);
       const d = g.getImageData(0, 0, FN, FN).data, e = new Float32Array(FN * FN);
       for (let i = 0; i < e.length; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
       h.e = e;
-    })().catch(() => {});
+    })().catch(() => { hazFail.add(k); });
     const mk = (async () => {
-      const r = await fetch(`https://tiles.openwaters.io/seamap/10/${x}/${y}.pbf?calcul=1`);
-      if (!r.ok) return;
-      for (const q of mvtPoints(await r.arrayBuffer(), 'seamark')) {
+      const r = await lireHaz(`https://tiles.openwaters.io/seamap/10/${x}/${y}.pbf?calcul=1`);
+      for (const q of mvtPoints(r.data, 'seamark')) {
         const t = String(q.pr.type || ''), fam = String(q.pr.family || ''), cat = String(q.pr.category || '');
         let kind = null;
         if (/cardinal/.test(t) && /^(north|south|east|west)$/.test(cat)) kind = cat;
@@ -543,7 +555,7 @@
         else if (fam === 'hazard' || /^(wreck|rock|obstruction)$/.test(t)) kind = 'iso';
         if (kind) h.pts.push({ x: q.x, y: q.y, kind, depth: typeof q.pr.depth === 'number' ? q.pr.depth : null });
       }
-    })().catch(() => {});
+    })().catch(() => { hazFail.add(k); });
     await Promise.all([dem, mk]);
     haz.set(k, h);
   }
@@ -2791,7 +2803,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=261'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=262'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3520,6 +3532,7 @@
   function clearResult() {
     last = null;
     bestRun++; el('best-out').innerHTML = ''; el('r-gustw').hidden = true; el('r-night').hidden = true;
+    el('q-warn').textContent = 'Route indicative : à contrôler sur une carte marine.'; el('q-warn').classList.remove('manque');
     panel.classList.remove('has-result');
     if (!wxOn) el('wave-toggle').hidden = true;
     if (handle.getAttribute('aria-expanded') === 'false') el('sheet-label').textContent = '\u25B2 Plus d\u2019options';
@@ -3556,6 +3569,8 @@
         s: Math.max(-80, Math.min(...la) - m), n: Math.min(80, Math.max(...la) + m),
         w: Math.min(...lo) - m / cl, e: Math.max(...lo) + m / cl,
       };
+      for (const k of hazFail) haz.delete(k);
+      hazFail.clear();
       say('Côtes…');
       await loadMasks(bb);
       say('Côtes précises…');
@@ -4162,6 +4177,9 @@
     }
     map.getSource('route').setData({ type: 'FeatureCollection', features: runs });
     const warn = warnRuns(r);
+    r.sansFonds = r.sansFonds || keysAlong(r.legs).some(k => hazFail.has(k));
+    el('q-warn').textContent = r.sansFonds ? 'Fonds non lus (réseau faible) : relancez le calcul.' : 'Route indicative : à contrôler sur une carte marine.';
+    el('q-warn').classList.toggle('manque', r.sansFonds);
     map.getSource('route-warn').setData({ type: 'FeatureCollection', features: warn });
     const wmax = Math.max(...r.legs.filter(n => n.tws != null).map(n => n.tws));
     ui.dur.textContent = fmtDur(r.dur);
@@ -4811,7 +4829,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=261`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=262`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

@@ -823,3 +823,20 @@ body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-co
 #cache-choix button{min-width:70px;min-height:44px}
 @media (max-width: 720px){body.sheet-open #cache-choix{display:none}}
 body.wx #cache-choix,body.ruler #cache-choix{display:none}
+
+/* Fonds illisibles : l'avertissement se voit */
+.q-warn.manque { color: #a5231b; font-weight: 700; }
+/* Téléphone : volet ouvert, le viseur ne recouvre plus le texte */
+@media (max-width: 720px) { body.sheet-open:not(.no-panel) #viseur, body.sheet-open:not(.no-panel) #viseur-ll { display: none !important; } }
+/* Écran bas (téléphone couché) : la barre de droite passe sur deux colonnes, rien ne sort de l'écran */
+@media (min-width: 721px) and (max-height: 600px) {
+  .wave-fab { grid-template-columns: 56px 56px; }
+  .wave-fab .fab-btn, .wave-fab.mini .fab-btn { min-height: 0; height: min(54px, calc((100vh - 100px) / 6)); padding: 1px 0; gap: 2px; }
+  .wave-fab .fab-btn svg { width: 18px; height: 18px; }
+  .wx-bar, body.no-panel .wx-bar { right: 132px; width: auto; max-width: 640px; }
+  .wx-head { flex-wrap: wrap; gap: 6px; }
+  .wx-bar, body.no-panel .wx-bar, body:has(#result[data-tab="route"]:not([hidden])) .wx-bar { bottom: 6px; padding: 6px 10px; gap: 4px; max-height: calc(100vh - 12px); overflow-y: auto; }
+  .wx-head #wx-model { flex: 1 1 100%; }
+  .wx-head button { flex: 1 1 0; }
+  .tide-box, .ruler-box { right: 132px; min-width: 0; }
+}
