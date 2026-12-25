@@ -813,3 +813,8 @@ body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-co
 .set-sel{flex:none;min-height:44px;max-width:55%;padding:0 8px;font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
 #cache-seul{position:fixed;z-index:4;min-height:44px;padding:0 14px;font:inherit;font-size:13px;font-weight:600;color:#8a4b00;background:#fff;border:1px solid #e09a3c;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer;white-space:nowrap}
 #cache-seul[hidden]{display:none}
+@media (max-width: 720px) {
+  .wave-fab .fab-btn, .wave-fab.mini .fab-btn, .wave-fab .fab-fold { min-height: var(--fab-h, 54px); padding: 1px 0; }
+  .wave-fab.serre .fab-btn { gap: 1px; font-size: 10px; line-height: 1; }
+  .wave-fab.serre .fab-btn svg { width: 18px; height: 18px; }
+}

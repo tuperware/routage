@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=255'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=256'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -2837,6 +2837,24 @@
     fab.addEventListener('pointerup', end); fab.addEventListener('pointercancel', end);
     // Un glissement ne doit pas compter comme un appui sur le bouton
     fab.addEventListener('click', e => { if (Date.now() - swiped < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
+  // Téléphone : la barre de droite s'arrête au-dessus du volet du bas, les boutons se serrent au besoin
+  (() => {
+    const fab = el('wave-fab'), volet = el('panel');
+    const ajuster = () => {
+      const n = [...fab.querySelectorAll('.fab-btn')].filter(b => !b.hidden && b.offsetParent).length;
+      if (!isMobile() || fab.classList.contains('folded') || !n) { fab.style.removeProperty('--fab-h'); fab.classList.remove('serre'); return; }
+      const h = Math.max(34, Math.min(54, Math.floor((volet.getBoundingClientRect().top - fab.getBoundingClientRect().top - 6) / n) - 1));
+      fab.style.setProperty('--fab-h', `${h}px`); fab.classList.toggle('serre', h < 44);
+    };
+    let t = 0;
+    const revoir = () => { cancelAnimationFrame(t); t = requestAnimationFrame(ajuster); };
+    if ('ResizeObserver' in window) new ResizeObserver(revoir).observe(volet);
+    new MutationObserver(revoir).observe(fab, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(revoir).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', revoir); volet.addEventListener('transitionend', revoir);
+    fab.addEventListener('click', () => setTimeout(revoir, 50));
+    revoir(); setTimeout(revoir, 1500);
   })();
   // Mesure : toucher deux points, afficher la distance et le cap vrai. Les points se déplacent au doigt.
   let rulerOn = false, rA = null, rB = null;
@@ -3447,7 +3465,7 @@
           feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[o, s0], [e, s0], [e, nd], [o, nd], [o, s0]]] } });
         }
         if (n !== tour) return;
-        puce.textContent = feats.length ? 'Gris : pas en cache · Fermer' : 'Rien en cache à ce zoom · Fermer';
+        puce.textContent = feats.length ? '✕ Fermer la vue du cache' : '✕ Rien en cache ici · Fermer';
         const b = el('viseur-saisir').getBoundingClientRect();
         puce.style.left = `${b.left}px`; puce.style.top = `${isMobile() ? b.bottom + 8 : b.top - 52}px`;
       }
@@ -4784,7 +4802,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=255`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=256`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
