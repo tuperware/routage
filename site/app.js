@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=266'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=267'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3270,7 +3270,8 @@
       if (!fine) { cross.style.left = `${m.left + x}px`; cross.style.top = `${m.top + y}px`; }
       // Le bouton de saisie reste hors du centre pour ne pas gêner la pose des points
       // PC : en bas, au-dessus des bandeaux. Téléphone : en haut, sous ce qui occupe déjà le coin
-      const bw = btn.offsetWidth, bx = isMobile() ? m.left + 10 : m.left + m.width / 2 - bw / 2;
+      const bw = btn.offsetWidth, haut = isMobile();
+      let bx = haut ? m.left + 10 : m.left + m.width / 2 - bw / 2;
       let by = isMobile() ? m.top + 10 : m.bottom - 84;
       for (const id of ['chart-legend', 'wx-bar', 'tide-box', 'ruler-box']) {
         const r = el(id).getBoundingClientRect();
@@ -3278,10 +3279,18 @@
         if (isMobile()) { if (r.top < m.top + 150) by = Math.max(by, r.bottom + 8); }
         else if (r.top > m.top + 200) by = Math.min(by, r.top - 52);
       }
+      // Téléphone couché : saisie en bas à gauche (à côté du volet), le centre reste libre
+      const couche = matchMedia('(max-height: 450px) and (min-width: 560px)').matches;
+      if (couche) {
+        const p = document.querySelector('#panel'), pr = p && p.getBoundingClientRect();
+        bx = !isMobile() && pr && pr.width && !document.body.classList.contains('no-panel') && pr.right < m.width / 2 + 60 ? pr.right + 8 : m.left + 10;
+        by = m.bottom - 52;
+        for (const id of ['wx-bar', 'tide-box', 'ruler-box']) { const r = el(id).getBoundingClientRect(); if (r.height && r.top > m.top + 60) by = Math.min(by, r.top - 52); }
+      }
       btn.style.left = `${bx}px`; btn.style.top = `${by}px`;
       // Le choix du cache suit le bouton, pour ne jamais le recouvrir
       const cc = document.getElementById('cache-choix');
-      if (cc) { cc.style.left = `${bx}px`; cc.style.top = `${isMobile() ? by + btn.offsetHeight + 8 : by - 58}px`; }
+      if (cc) { cc.style.left = `${bx}px`; cc.style.top = `${isMobile() && !couche ? by + btn.offsetHeight + 8 : by - 58}px`; }
       box.style.left = `${isMobile() ? m.left + 10 : m.left + m.width / 2 - 165}px`; box.style.top = `${isMobile() ? by + 52 : by - 70}px`;
       const ll = map.unproject([x, y]), d = leg(ll);
       chip.querySelector('b').textContent = txt(ll);
@@ -3383,7 +3392,7 @@
       if (choix.hidden) return;
       for (const b of choix.children) b.setAttribute('aria-pressed', String(b.dataset.v === box.value));
       const b = el('viseur-saisir').getBoundingClientRect();
-      choix.style.left = `${b.left}px`; choix.style.top = `${isMobile() ? b.bottom + 8 : b.top - 58}px`;
+      choix.style.left = `${b.left}px`; choix.style.top = `${isMobile() && !matchMedia('(max-height: 450px) and (min-width: 560px)').matches ? b.bottom + 8 : b.top - 58}px`;
     };
     // Redemande les cartes affichées, pour voir tout de suite l'effet du mode choisi
     const recharger = () => {
@@ -4257,8 +4266,8 @@
     say(`Route ${r.model}${r.noWaves ? '' : `, vagues ${r.wName}`}, pas de ${String(r.dt).replace('.', ',')} h.${r.snapped ? ' Départ ou arrivée déplacé en mer.' : ''}${r.coastCut ? ` Passage trop étroit pour ${r.coastM} m : la route passe plus près de la côte, vérifiez sur la carte.` : ` À ${r.coastM} m des côtes au moins.`}${r.legs.some(x => x.tack) ? ' Passage étroit face au vent : il faut tirer des bords serrés, moteur conseillé.' : ''}${r.hazCut ? ' Attention : la route passe sur un petit fond ou près d\u2019un danger balisé, vérifiez sur la carte.' : r.dmin > 0 ? ` Fonds de moins de ${nf1.format(r.dmin)} m et dangers balisés évités (données approximatives).` : ' Dangers balisés évités.'}`);
     const b = new maplibregl.LngLatBounds(coords[0], coords[0]);
     coords.forEach(c => b.extend(c));
-    const wide = window.innerWidth > 720;
-    map.fitBounds(b, { padding: wide ? { top: 60, bottom: 60, left: 400, right: 60 } : { top: 130, bottom: Math.min(window.innerHeight * 0.6, panel.offsetHeight + 40), left: 60, right: 60 }, maxZoom: 10, duration: 600 });
+    const wide = window.innerWidth > 720, couche = window.matchMedia('(max-height: 450px) and (min-width: 560px)').matches;
+    map.fitBounds(b, { padding: couche ? { top: 40, bottom: 100, left: 300, right: 228 } : wide ? { top: 60, bottom: 60, left: 400, right: 60 } : { top: 130, bottom: Math.min(window.innerHeight * 0.6, panel.offsetHeight + 40), left: 60, right: 60 }, maxZoom: 10, duration: 600 });
   }
 
 
@@ -4835,7 +4844,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=266`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=267`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

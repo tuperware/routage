@@ -862,3 +862,58 @@ body.wx #cache-choix,body.ruler #cache-choix{display:none}
   body.no-panel .wx-bar { width: min(640px, calc(100vw - 118px)); }
   .tide-box, .ruler-box { right: 92px; }
 }
+
+/* Téléphone couché : zoom côte à côte, barre de droite sur trois colonnes, gros boutons */
+@media (min-width: 560px) and (max-height: 450px) {
+  .maplibregl-ctrl-top-right .maplibregl-ctrl-group { display: flex; }
+  .maplibregl-ctrl-top-right .maplibregl-ctrl-group button + button { border-top: 0; border-left: 1px solid #ddd; }
+  .wave-fab { top: 70px; grid-template-columns: repeat(3, 66px); }
+  .wave-fab .fab-btn, .wave-fab.mini .fab-btn, .wave-fab .fab-fold { width: 66px; min-height: 0; height: min(58px, calc((100vh - 78px) / 4)); padding: 0; gap: 2px; font-size: 13px; }
+  .wave-fab .fab-btn svg { width: 20px; height: 20px; }
+  .wave-fab .fab-fold { display: none; }
+  .wave-fab.folded { grid-template-columns: auto; }
+  .maplibregl-ctrl-bottom-right { right: 214px; }
+  body.wx .panel { display: none; }
+  /* Volet Routage étroit : le modèle et « Calculer » d'abord, le reste en faisant défiler */
+  body.ruler .panel { display: none; }
+  /* Réglages : toute la hauteur */
+  .set-back { padding: 0; align-items: stretch; z-index: 40; }
+  .set-sheet { width: min(640px, 100%); height: 100%; max-height: 100%; border-radius: 0; }
+  .set-sheet .set-close { min-height: 40px; margin-top: 4px; }
+  .panel#panel { width: 270px; top: 8px; bottom: 8px; max-height: none; left: 8px; padding: 10px; gap: 8px; }
+  .panel#panel h1, .panel#panel .models .label { display: none; }
+  .panel#panel .panel-head { order: -5; }
+  .panel#panel .panel-head .hint { font-size: 13px; line-height: 1.3; margin: 0; }
+  .panel#panel.has-result .panel-head { display: none; }
+  .panel#panel .models { order: -4; }
+  .panel#panel #models { min-height: 44px; font-size: 14px; }
+  .panel#panel .go-row { order: -3; }
+  .panel#panel .go-row > * { min-height: 46px; }
+  .panel#panel .msg:not(:empty) { order: -2; }
+  .panel#panel.has-result .result { order: -6; margin: 0; }
+  .panel#panel.has-result .msg:not(.err) { display: none; }
+  .panel#panel .result .q-btn { min-height: 46px; padding: 0 2px; font-size: 13px; }
+  .panel#panel .result .q-btn small { font-size: 11px; }
+  /* Lecture de la route : une ligne en bas, la carte reste visible */
+  body:has(#result) .panel#panel .result .scrub { left: 286px; right: 214px; width: auto; bottom: 6px; padding: 4px 8px; }
+  .panel#panel .result .scrub .now-grid { display: none; }
+  .panel#panel .result .scrub .now-time { margin: 0; font-size: 13px; }
+  .panel#panel .result .scrub .scrub-row { margin-top: 2px; }
+  .panel#panel .result .scrub .navbtn { min-height: 40px; height: 40px; }
+  body:has(#result:not([hidden])):not(.no-panel) #viseur-saisir, body:has(#result:not([hidden])):not(.no-panel) #viseur-ll { display: none; }
+  body.wx .wx-bar, .wx-bar, body.no-panel .wx-bar { left: 10px; right: 218px; width: auto; max-width: none; }
+  body.wx #viseur-saisir { display: none; }
+  body.wx .wx-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 6px; padding: 5px 8px; bottom: 6px; max-height: calc(100vh - 12px); overflow-y: auto; }
+  .wx-bar .wx-head { grid-column: 1 / -1; flex-wrap: nowrap; gap: 6px; }
+  .wx-bar .wx-head #wx-model { flex: 1 1 auto; min-height: 40px; }
+  .wx-bar .wx-head button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; }
+  .wx-bar .wx-head small { display: none; }
+  .wx-bar .wx-lay { grid-column: 1 / 3; display: flex; gap: 4px; margin: 0; }
+  .wx-bar .wx-lay button { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 4px; font-size: 13px; }
+  .wx-bar .wx-sarg { grid-column: 3; width: auto; min-height: 40px; margin: 0; padding: 0 8px; font-size: 13px; }
+  .wx-bar .wx-sarg-txt, .wx-bar .wx-fine { grid-column: 1 / -1; }
+  .wx-bar .wx-time { grid-column: 1; align-self: center; font-size: 13px; max-width: 120px; line-height: 1.25; }
+  .wx-bar .scrub-row { grid-column: 2 / -1; margin: 0; }
+  .wx-bar .scrub-row .navbtn { min-height: 42px; height: 42px; }
+  .tide-box, .ruler-box { right: 218px; }
+}
