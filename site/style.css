@@ -512,8 +512,6 @@ td small { font-size: inherit; color: var(--muted); }
 .ruler-val small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .ruler-close { min-height: 44px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; color: var(--sea); background: #f1f4f7; border: 0; border-radius: 10px; cursor: pointer; }
 body.ruler .wave-scale { display: none !important; }
-.wave-fab #ruler-btn svg { color: #c46a00; }
-.wave-fab #ruler-btn[aria-pressed="true"] { background: #fbeedd; color: #a85a00; }
 @media (min-width: 721px) { .ruler-box { left: 372px; right: auto; min-width: 360px; } }
 @media (max-width: 720px) { body.sheet-open .ruler-box { display: none; } }
 
