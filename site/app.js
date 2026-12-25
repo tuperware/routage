@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=254'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=255'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3375,7 +3375,7 @@
     document.addEventListener('click', () => setTimeout(rappel, 0));
     vider.addEventListener('click', async () => { await caches.delete('cartes-v1'); mesurer(); voir(); });
 
-    // ---------- Vue du cache : une teinte par zone enregistrée ----------
+    // ---------- Vue du cache : un carré jaune par zone enregistrée ----------
     const vue = el('o-voircache');
     const puce = document.createElement('button'); puce.type = 'button'; puce.id = 'cache-puce'; puce.hidden = true; document.body.appendChild(puce);
     const HOTE = { sea: 'tiles.openwaters.io', shom: 'data.geopf.fr', ihm: 'ideihm.covam.es', noaa: 'gis.charttools.noaa.gov', bra: 'idem.marinha.mil.br',
@@ -3402,34 +3402,68 @@
       const n = 2 ** z, lat = v => latM(DEMI * (1 - 2 * v / n));
       return [z, x / n * 360 - 180, lat(y + 1), (x + 1) / n * 360 - 180, lat(y)];
     }
+    // Les cases de l'écran (et un écran autour) qu'aucune carte en cache ne couvre, réunies par bandes
+    function horsCache(vus, lo) {
+      const b = map.getBounds(), large = b.getEast() - b.getWest(), haut = b.getNorth() - b.getSouth();
+      const o = Math.max(-180, b.getWest() - large), e = Math.min(180, b.getEast() + large);
+      const nord = Math.min(85, b.getNorth() + haut), sud = Math.max(-85, b.getSouth() - haut);
+      let fin = lo;
+      for (const id of vus) fin = Math.max(fin, parseInt(id, 10));
+      const X = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z), Y = (lat, z) => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** z);
+      while (fin > 0 && (X(e, fin) - X(o, fin) + 1) * (Y(sud, fin) - Y(nord, fin) + 1) > 20000) fin--;
+      const couvert = (x, y) => { for (let z = fin; z >= lo; z--) if (vus.has(`${z}/${x >> (fin - z)}/${y >> (fin - z)}`)) return true; return false; };
+      const n = 2 ** fin, lon = x => x / n * 360 - 180, lat = y => latM(DEMI * (1 - 2 * y / n)), out = [];
+      for (let y = Y(nord, fin); y <= Y(sud, fin); y++) {
+        let debut = null;
+        for (let x = X(o, fin), x1 = Math.min(n - 1, X(e, fin)); x <= x1 + 1; x++) {
+          const vide = x <= x1 && !couvert(x, y);
+          if (vide && debut === null) debut = x;
+          if (!vide && debut !== null) {
+            const g = lon(debut), d = lon(x), h = lat(y), bas = lat(y + 1);
+            out.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[g, bas], [d, bas], [d, h], [g, h], [g, bas]]] } });
+            debut = null;
+          }
+        }
+      }
+      return out;
+    }
     let tour = 0;
     async function voir() {
       const n = ++tour, actif = vue.checked;
       puce.hidden = !actif;
-      const feats = [];
+      const feats = [], vus = new Set();
       if (actif) {
         const hotes = chartOn && HOTE[chartEff];
-        const lo = Math.min(Math.floor(map.getZoom()), 13), vus = new Set();
+        const lo = Math.min(Math.floor(map.getZoom()), 13);
         for (const k of await (await caches.open('cartes-v1')).keys()) {
           const u = new URL(k.url);
           if (hotes && !hotes.split(' ').includes(u.hostname)) continue;
           const t = emprise(u);
-          if (!t || t[0] < lo || t[0] > lo + 1) continue; // le niveau de détail de l'écran
-          const [z, o, s0, e, nd] = t, id = `${z},${o},${s0}`;
+          if (!t || t[0] < lo || t[0] > lo + 4) continue; // du niveau de l'écran aux zooms plus fins : carrés plus petits
+          const [z, o, s0, e, nd] = t;
+          const id = `${z}/${Math.round((o + 180) / 360 * 2 ** z)}/${Math.round((1 - Math.asinh(Math.tan(nd * Math.PI / 180)) / Math.PI) / 2 * 2 ** z)}`;
           if (vus.has(id)) continue;
           vus.add(id);
           feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[o, s0], [e, s0], [e, nd], [o, nd], [o, s0]]] } });
         }
         if (n !== tour) return;
-        puce.textContent = feats.length ? 'Cache en vert · Fermer' : 'Rien en cache à ce zoom · Fermer';
+        puce.textContent = feats.length ? 'Gris : pas en cache · Fermer' : 'Rien en cache à ce zoom · Fermer';
         const b = el('viseur-saisir').getBoundingClientRect();
         puce.style.left = `${b.left}px`; puce.style.top = `${isMobile() ? b.bottom + 8 : b.top - 52}px`;
+      }
+      // Comme sur un traceur : ce qui n'est pas en cache est grisé
+      const gris = { type: 'FeatureCollection', features: actif ? horsCache(vus, Math.min(Math.floor(map.getZoom()), 13)) : [] };
+      const dessous = map.getLayer('wind') ? 'wind' : undefined;
+      if (map.getSource('cachegris')) map.getSource('cachegris').setData(gris);
+      else if (actif) {
+        map.addSource('cachegris', { type: 'geojson', data: gris });
+        map.addLayer({ id: 'cachegris', type: 'fill', source: 'cachegris', paint: { 'fill-color': '#59616b', 'fill-opacity': 0.34, 'fill-antialias': false } }, dessous);
       }
       const data = { type: 'FeatureCollection', features: feats };
       if (map.getSource('cachevue')) map.getSource('cachevue').setData(data);
       else if (actif) {
         map.addSource('cachevue', { type: 'geojson', data });
-        map.addLayer({ id: 'cachevue', type: 'fill', source: 'cachevue', paint: { 'fill-color': '#4fae86', 'fill-opacity': 0.12, 'fill-antialias': false } });
+        map.addLayer({ id: 'cachevue', type: 'line', source: 'cachevue', paint: { 'line-color': '#f5c400', 'line-width': 1 } }, dessous);
       }
     }
     let attente = 0;
@@ -4750,7 +4784,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=254`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=255`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
