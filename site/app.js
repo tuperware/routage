@@ -2789,7 +2789,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=251'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=253'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3328,19 +3328,51 @@
   {
     const box = el('o-cache'), taille = el('cache-size'), vider = el('cache-clear');
     const dispo = 'serviceWorker' in navigator && 'caches' in window;
-    box.checked = dispo && document.cookie.split('; ').includes('tiki_cache=1');
-    const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(box.checked ? 'sw.js?cartes=1' : 'sw.js').catch(() => {}); };
+    const volume = el('o-cachemo'), lire = (n, d) => (document.cookie.match(new RegExp('(?:^|; )' + n + '=(\\d+)')) || [])[1] || d;
+    const garderChoix = (n, v) => { document.cookie = `${n}=${v}; Max-Age=31536000; Path=/; Secure; SameSite=Lax`; };
+    box.value = dispo ? lire('tiki_cache', '0') : '0';
+    volume.value = lire('tiki_cache_mo', '200');
+    const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(box.value === '0' ? 'sw.js' : `sw.js?cartes=${box.value}&mo=${volume.value}`).catch(() => {}); };
+    // Rappel sur la carte quand elle ne vient que du cache : un toucher revient à « Les deux »
+    const seul = document.createElement('button'); seul.type = 'button'; seul.id = 'cache-seul'; seul.hidden = true; seul.textContent = 'Cache seul · Quitter'; document.body.appendChild(seul);
+    const rappel = () => {
+      el('cache-aide').textContent = ['Toujours par internet, rien n’est gardé', 'Internet d’abord, le cache quand le réseau manque', 'Seulement ce qui est déjà gardé'][+box.value];
+      seul.hidden = !(box.value === '2' && chartOn);
+      if (seul.hidden) return;
+      const b = el('viseur-saisir').getBoundingClientRect();
+      seul.style.left = `${b.left}px`; seul.style.top = `${isMobile() ? b.bottom + 8 : b.top - 52}px`;
+    };
+    // Redemande les cartes affichées, pour voir tout de suite l'effet du mode choisi
+    const recharger = () => {
+      const st = map.getStyle();
+      for (const id of Object.keys((st && st.sources) || {})) {
+        const s = map.getSource(id);
+        if (!['raster', 'vector'].includes(s.type) || id === 'dem') continue;
+        if (s.url && s.setUrl) s.setUrl(s.url); else if (s.tiles && s.setTiles) s.setTiles([...s.tiles]);
+      }
+    };
+    if (dispo) navigator.serviceWorker.addEventListener('controllerchange', recharger);
+    const elaguer = async () => {
+      const c = await caches.open('cartes-v1'), l = await c.matchAll(), k = await c.keys(), max = +volume.value * 1048576;
+      let total = l.reduce((s, r) => s + (+r.headers.get('x-taille') || 0), 0);
+      for (let i = 0; total > max && i < k.length; i++) { total -= +l[i].headers.get('x-taille') || 0; await c.delete(k[i]); }
+    };
     const mesurer = async () => {
-      if (!dispo) { box.disabled = vider.disabled = true; taille.textContent = 'Non disponible dans ce navigateur'; return; }
+      rappel();
+      if (!dispo) { box.disabled = volume.disabled = vider.disabled = true; taille.textContent = 'Non disponible dans ce navigateur'; return; }
       const l = await (await caches.open('cartes-v1')).matchAll();
       const mo = l.reduce((s, r) => s + (+r.headers.get('x-taille') || 0), 0) / 1048576;
       taille.textContent = `Place utilisée : ${mo.toFixed(mo < 10 ? 1 : 0).replace('.', ',')} Mo`;
     };
-    box.addEventListener('change', () => {
-      document.cookie = `tiki_cache=${box.checked ? 1 : 0}; Max-Age=31536000; Path=/; Secure; SameSite=Lax`;
-      sw();
-      if (box.checked && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    });
+    const choisir = () => {
+      garderChoix('tiki_cache', box.value);
+      sw(); rappel();
+      if (box.value !== '0' && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    };
+    box.addEventListener('change', choisir);
+    seul.addEventListener('click', () => { box.value = '1'; choisir(); });
+    volume.addEventListener('change', async () => { garderChoix('tiki_cache_mo', volume.value); sw(); if (dispo) { await elaguer(); mesurer(); voir(); } });
+    document.addEventListener('click', () => setTimeout(rappel, 0));
     vider.addEventListener('click', async () => { await caches.delete('cartes-v1'); mesurer(); voir(); });
 
     // ---------- Vue du cache : une teinte par zone enregistrée ----------
@@ -3822,57 +3854,35 @@
     return '<svg class="dn-ic moon" viewBox="0 0 16 16" role="img" aria-label="arrivée de nuit"><title>Arrivée de nuit</title><path d="M10.8 1.6A6.6 6.6 0 1 0 14.4 11 5.4 5.4 0 0 1 10.8 1.6z" fill="currentColor"/></svg>';
   }
 
-  // ---------- Ma position (GPS du téléphone) : point bleu, départ, écart à la route ----------
-  let gpsId = null, gpsMk = null, gpsFirst = false, gpsPos = null;
-  function gpsEl() { const d = document.createElement('div'); d.className = 'gps-dot'; return d; }
-  function gpsChip(t, err) { const c = el('gps-chip'); c.hidden = !t; c.innerHTML = t || ''; c.classList.toggle('err', !!err); }
-  function gpsTrack() {
-    if (!gpsPos) return;
-    const p = gpsPos, kn = p.spd != null ? ` · ${nf1.format(p.spd)} nds` : '';
-    if (!last || !last.legs || last.legs.length < 2) { gpsChip(`<b>Vous êtes ici</b>${kn}${p.acc > 100 ? ` · précision ${Math.round(p.acc)} m` : ''}`); return; }
-    // point le plus proche sur la route (projection locale)
-    const L = last.legs, cl = Math.cos(rad(p.lat));
-    let best = { d: 1e9, i: 0, t: 0 };
-    for (let i = 0; i < L.length - 1; i++) {
-      const ax = (L[i].lon - p.lon) * cl, ay = L[i].lat - p.lat, bx = (L[i + 1].lon - p.lon) * cl, by = L[i + 1].lat - p.lat;
-      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
-      const d = Math.hypot(ax + t * dx, ay + t * dy);
-      if (d < best.d) best = { d, i, t };
-    }
-    const A = L[best.i], B = L[best.i + 1], q = { lat: A.lat + (B.lat - A.lat) * best.t, lon: A.lon + (B.lon - A.lon) * best.t };
-    const off = distNm(p, q), brg = bearing(A, B);
-    // cap conseillé : vers un point de la route 1 M plus loin
-    let rest = 1, cur = q, j = best.i + 1, aim = L[L.length - 1];
-    while (j < L.length) { const dd = distNm(cur, L[j]); if (dd >= rest) { const f = rest / dd; aim = { lat: cur.lat + (L[j].lat - cur.lat) * f, lon: cur.lon + (L[j].lon - cur.lon) * f }; break; } rest -= dd; cur = L[j]; j++; }
-    const side = norm180(bearing(q, p) - brg) > 0 ? 'tribord' : 'bâbord';
-    const toEnd = distNm(p, L[L.length - 1]);
-    gpsChip(`<b>Écart ${off < 0.05 ? 'nul' : `${distTxt(off)} à ${side}`}</b> de la route · cap ${nf0.format(bearing(p, aim))}°${kn}<br><small>Arrivée à ${distTxt(toEnd)}</small>`);
-  }
-  function gpsStop() {
-    if (gpsId != null) navigator.geolocation.clearWatch(gpsId);
-    gpsId = null; gpsPos = null; if (gpsMk) { gpsMk.remove(); gpsMk = null; }
-    gpsChip(''); el('gps-btn').setAttribute('aria-pressed', 'false');
-  }
+  // ---------- Ma position (GPS) : un simple point, relevé à la demande, sans suivi ----------
+  let gpsMk = null, gpsSeq = 0;
+  function gpsChip(t) { const c = el('gps-chip'); c.hidden = !t; c.textContent = t || ''; c.classList.toggle('err', !!t); }
+  el('gps-btn').hidden = false;
   el('gps-btn').addEventListener('click', () => {
-    if (gpsId != null) { gpsStop(); return; }
-    if (!navigator.geolocation) { gpsChip('Pas de GPS sur cet appareil.', true); return; }
-    el('gps-btn').setAttribute('aria-pressed', 'true'); gpsFirst = true; gpsChip('Recherche de votre position\u2026');
-    gpsId = navigator.geolocation.watchPosition(g => {
-      const c = g.coords;
-      gpsPos = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, spd: c.speed != null && c.speed >= 0 ? c.speed * 1.94384 : null };
-      const ll = [gpsPos.lon, gpsPos.lat];
-      if (!gpsMk) gpsMk = new maplibregl.Marker({ element: gpsEl() }).setLngLat(ll).addTo(map); else gpsMk.setLngLat(ll);
-      if (gpsFirst) {
-        gpsFirst = false;
-        map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 11), duration: 800 });
-        if (!start && !last && !wxOn && !tideOn) { setPoint('start', { lat: gpsPos.lat, lng: gpsPos.lon }); say('Départ placé sur votre position. Touchez la carte pour l\u2019arrivée.'); }
-      }
-      gpsTrack();
+    const b = el('gps-btn'), n = ++gpsSeq;
+    gpsChip('');
+    const effacer = () => { b.setAttribute('aria-pressed', 'false'); if (gpsMk) { gpsMk.remove(); gpsMk = null; } };
+    if (b.getAttribute('aria-pressed') === 'true') { effacer(); return; }
+    const rate = t => { b.setAttribute('aria-pressed', 'false'); gpsChip(t); setTimeout(() => { if (n === gpsSeq) gpsChip(''); }, 6000); };
+    if (!navigator.geolocation) { rate('Pas de GPS sur cet appareil.'); return; }
+    b.setAttribute('aria-pressed', 'true');
+    navigator.geolocation.getCurrentPosition(g => {
+      if (n !== gpsSeq) return; // bouton retouché entre-temps
+      const c = g.coords, ll = [c.longitude, c.latitude];
+      const d = document.createElement('div'); d.className = 'gps-dot';
+      const t = document.createElement('span'); t.className = 'gps-txt';
+      t.textContent = `${new Intl.DateTimeFormat('fr-CH', { hour: '2-digit', minute: '2-digit' }).format(new Date())} · ${fmtPos({ lat: c.latitude, lon: c.longitude })}${c.accuracy > 100 ? ` · à ${Math.round(c.accuracy)} m près` : ''}`;
+      d.appendChild(t);
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'gps-x'; x.textContent = '✕ Effacer le point';
+      // le toucher reste sur le bouton : il ne doit pas poser de point sur la carte
+      ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'dblclick'].forEach(k => x.addEventListener(k, ev => ev.stopPropagation()));
+      x.addEventListener('click', ev => { ev.stopPropagation(); gpsSeq++; effacer(); });
+      d.appendChild(x);
+      gpsMk = new maplibregl.Marker({ element: d }).setLngLat(ll).addTo(map);
+      map.easeTo({ center: ll, zoom: Math.max(map.getZoom(), 11), duration: 600 });
     }, e => {
-      gpsStop();
-      gpsChip(e.code === 1 ? 'Position refusée : autorisez la localisation pour Routage dans le téléphone.' : 'Position introuvable. Réessayez à l\u2019extérieur.', true);
-      setTimeout(() => { if (gpsId == null) gpsChip(''); }, 6000);
+      if (n !== gpsSeq) return;
+      rate(e.code === 1 ? 'Position refusée : autorisez la localisation pour Routage dans le téléphone.' : 'Position introuvable. Réessayez à l\u2019extérieur.');
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   });
 
@@ -4140,7 +4150,6 @@
     clearCompare(); fillCompareSelect();
     nightNote(r);
     fiabilite(r);
-    if (typeof gpsTrack === 'function') gpsTrack();
 
     ui.scrub.min = '0'; ui.scrub.max = '1000'; ui.scrub.value = '0';
     if (!boat) boat = new maplibregl.Marker({ element: boatEl(), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(coords[0]).addTo(map);
@@ -4741,7 +4750,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=251`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=253`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

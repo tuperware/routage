@@ -1,7 +1,10 @@
 // Service worker : rend l'app installable. Si « Cartes en cache » est activé (sw.js?cartes=1),
 // les cartes marines consultées sont gardées : internet d'abord, le cache quand le réseau manque.
-const ON = new URL(self.location).searchParams.has('cartes');
-const CACHE = 'cartes-v1', MAX = 200 * 1024 * 1024;
+// cartes=1 : les deux (internet, puis cache) ; cartes=2 : cache seul ; mo = volume choisi
+const REGLAGE = new URL(self.location).searchParams;
+const ON = REGLAGE.has('cartes'), SEUL = REGLAGE.get('cartes') === '2';
+const CACHE = 'cartes-v1', MAX = (+REGLAGE.get('mo') || 200) * 1024 * 1024;
+const tuile = u => /\/\d+\/\d+\/\d+(\.\w+)?$/.test(u.pathname) || /[?&](bbox|tilematrix)=/i.test(u.search);
 const HOTES = ['tiles.openwaters.io', 'tiles.openseamap.org', 'ows.emodnet-bathymetry.eu', 'data.geopf.fr', 'ideihm.covam.es',
   'gis.charttools.noaa.gov', 'idem.marinha.mil.br', 'cache.kartverket.no', 'julkinen.traficom.fi', 'gis.lmi.is',
   'geokatalog.sjofartsverket.se', 'enc.hidrografico.pt', 'tiles.arcgis.com', 'egisp.dfo-mpo.gc.ca'];
@@ -24,6 +27,11 @@ async function garder(req, rep) {
 
 self.addEventListener('fetch', e => {
   if (!ON || e.request.method !== 'GET' || !HOTES.includes(new URL(e.request.url).hostname)) return;
+  if (SEUL) {
+    // Une carte absente du cache reste vide ; le style et les polices passent encore par internet
+    e.respondWith(caches.open(CACHE).then(c => c.match(e.request)).then(r => r || (tuile(new URL(e.request.url)) ? new Response(null, { status: 404 }) : fetch(e.request))));
+    return;
+  }
   const reseau = fetch(e.request);
   e.waitUntil(reseau.then(r => r.status === 200 && r.type !== 'opaque' ? garder(e.request, r.clone()) : null).catch(() => {}));
   e.respondWith((async () => {

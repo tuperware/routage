@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=251" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=251">
+<link href="style.css?v=253" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=253">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=251">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=253">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -136,9 +136,22 @@
         <span><b>Moteur face au vent jusqu'à</b><small>Au-delà, pas de moteur à moins de 60° du vent (mer de face). Votre choix, hors plans</small></span>
         <span class="num"><input type="number" id="o-engw" min="0" max="60" step="1" value="15" inputmode="decimal"><i>nds</i></span>
       </label>
-      <label class="set-row check">
-        <span><b>Cartes en cache</b><small>Garde les cartes marines consultées, 200 Mo au plus</small></span>
-        <input type="checkbox" id="o-cache">
+      <label class="set-row">
+        <span><b>Cartes marines</b><small id="cache-aide"></small></span>
+        <select id="o-cache" class="set-sel">
+          <option value="0">En ligne</option>
+          <option value="1">Les deux</option>
+          <option value="2">En cache</option>
+        </select>
+      </label>
+      <label class="set-row">
+        <span><b>Volume du cache</b><small>Les plus anciennes partent quand il est plein</small></span>
+        <select id="o-cachemo" class="set-sel">
+          <option value="100">100 Mo</option>
+          <option value="200" selected>200 Mo</option>
+          <option value="500">500 Mo</option>
+          <option value="1024">1 Go</option>
+        </select>
       </label>
       <div class="set-row">
         <span><small id="cache-size">Place utilisée : 0 Mo</small></span>
@@ -405,8 +418,8 @@
 </aside>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=251"></script>
-<script src="reefs.js?v=251"></script>
+<script src="polar.js?v=253"></script>
+<script src="reefs.js?v=253"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -420,6 +433,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=251"></script>
+<script src="app.js?v=253"></script>
 </body>
 </html>
