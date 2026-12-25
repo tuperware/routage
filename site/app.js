@@ -2785,7 +2785,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=246'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=247'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -2849,8 +2849,8 @@
     if (!a) v.innerHTML = 'Touchez 2 points sur la carte';
     else if (!b) v.innerHTML = 'Touchez le 2e point';
     else {
-      const p = { lat: a.lat, lon: a.lng }, q = { lat: b.lat, lon: b.lng }, d = distNm(p, q), c = Math.round(bearing(p, q)) % 360;
-      v.innerHTML = `${d < 0.5 ? `${mTxt(d)} <span class="rl-nm">(${nmTxt(d)} M)</span>` : `${nmTxt(d)} M`} · cap ${String(c).padStart(3, '0')}°<small>Cap vrai. Glissez les points, ou touchez pour recommencer.</small>`;
+      const lon = x => ((x + 540) % 360) - 180, p = { lat: a.lat, lon: lon(a.lng) }, q = { lat: b.lat, lon: lon(b.lng) }, d = distNm(p, q), c = Math.round(bearing(p, q)) % 360;
+      v.innerHTML = `<span class="rl-pos">A : ${fmtPos(p)}</span><span class="rl-pos">B : ${fmtPos(q)}</span>${d < 0.5 ? `${mTxt(d)} <span class="rl-nm">(${nmTxt(d)} M)</span>` : `${nmTxt(d)} M`} · cap ${String(c).padStart(3, '0')}°<small>Cap vrai. Glissez les points, ou touchez pour recommencer.</small>`;
     }
   }
   function rulerPt(ll) { const m = new maplibregl.Marker({ element: rulerMk(), draggable: true }).setLngLat(ll).addTo(map); m.on('drag', rulerDraw); return m; }
@@ -3179,7 +3179,13 @@
     const txt = ll => fmtPos({ lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 });
     // Distance et cap depuis le dernier point posé (avant de poser le suivant)
     const leg = ll => {
-      if (wxOn || rulerOn || tideOn || !start || end) return '';
+      // En mesure : depuis le point A tant que le point B n'est pas posé
+      if (rulerOn) {
+        if (!rA || rB) return '';
+        const o = rA.getLngLat(), p = { lat: o.lat, lon: ((o.lng + 540) % 360) - 180 }, q = { lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 };
+        return `${distTxt(distNm(p, q))} · cap ${String(Math.round(bearing(p, q)) % 360).padStart(3, '0')}°`;
+      }
+      if (wxOn || tideOn || !start || end) return '';
       const a = vias.length ? vias[vias.length - 1].p : start, b = { lat: ll.lat, lon: ((ll.lng + 540) % 360) - 180 };
       return `${distTxt(distNm(a, b))} · cap ${Math.round(bearing(a, b)) % 360}°`;
     };
@@ -4625,7 +4631,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=246`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=247`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

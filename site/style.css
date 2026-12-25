@@ -799,3 +799,4 @@ body.viseur-on .maplibregl-canvas-container,body.viseur-on .maplibregl-canvas-co
 #viseur-ll{margin-top:-8px;padding:2px 8px;background:rgba(255,255,255,.82);border:0;border-radius:6px;box-shadow:none}
 #viseur-ll b,#viseur-ll em{font-size:13px;font-weight:600}
 #viseur-saisir{font-size:13px;font-weight:500;background:rgba(255,255,255,.85);border:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rl-pos{display:block;font-size:14px;font-weight:600}
