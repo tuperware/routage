@@ -840,3 +840,11 @@ body.wx #cache-choix,body.ruler #cache-choix{display:none}
   .wx-head button { flex: 1 1 0; }
   .tide-box, .ruler-box { right: 132px; min-width: 0; }
 }
+
+/* Question avant de vider le cache */
+.ask { width: min(340px, calc(100vw - 32px)); margin: auto; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); box-shadow: 0 12px 40px rgba(22,36,58,.28); }
+.ask::backdrop { background: rgba(22,36,58,.45); }
+.ask p { margin: 0 0 12px; font-size: var(--text-base); }
+.ask form { display: flex; gap: 10px; margin-top: 16px; }
+.ask button { flex: 1; min-height: 48px; font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); cursor: pointer; }
+.ask button.oui { background: #a5231b; border-color: #a5231b; color: #fff; }

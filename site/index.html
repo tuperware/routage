@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=263" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=263">
+<link href="style.css?v=264" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=264">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=263">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=264">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -136,7 +136,7 @@
         <span><b>Moteur face au vent jusqu'à</b><small>Au-delà, pas de moteur à moins de 60° du vent (mer de face). Votre choix, hors plans</small></span>
         <span class="num"><input type="number" id="o-engw" min="0" max="60" step="1" value="15" inputmode="decimal"><i>nds</i></span>
       </label>
-      <label class="set-row">
+      <label class="set-row" style="display:none">
         <span><b>Cartes marines</b><small id="cache-aide"></small></span>
         <select id="o-cache" class="set-sel">
           <option value="0">En ligne</option>
@@ -413,9 +413,14 @@
   </footer>
 </aside>
 
+<dialog id="cache-ask" class="ask" aria-labelledby="cache-ask-t">
+  <p id="cache-ask-t"><b>Voulez-vous vraiment vider le cache ?</b></p>
+  <p>Les cartes marines gardées seront effacées. Sans internet, vous ne les aurez plus.</p>
+  <form method="dialog"><button value="non" autofocus>Annuler</button><button value="oui" class="oui">Vider</button></form>
+</dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=263"></script>
-<script src="reefs.js?v=263"></script>
+<script src="polar.js?v=264"></script>
+<script src="reefs.js?v=264"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -429,6 +434,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=263"></script>
+<script src="app.js?v=264"></script>
 </body>
 </html>
