@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=273'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=274'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3138,7 +3138,29 @@
     el('cm-list').addEventListener('click', e => { const b = e.target.closest('.cm-it'); if (!b) return; chartPick(b.dataset.v); close(); });
   })();
   map.on('moveend', () => { if (chartOn && chartSrc === 'auto' && autoSrc() !== chartEff) chartSet(true); });
-  el('chart-btn').addEventListener('click', () => chartSet(!chartOn));
+  // Un toucher sur « Carte » : la carte marine s'allume et le panneau s'ouvre
+  (function () {
+    const pan = el('carte-pan'), off = el('cp-src'), vis = el('cp-vis'), box = el('o-cache');
+    const maj = () => {
+      const src = chartSrc, autre = !['auto', 'sea', 'shom'].includes(src);
+      pan.querySelectorAll('.cp-t').forEach(b => b.setAttribute('aria-pressed', String(chartOn && b.dataset.v === (autre ? 'autres' : src))));
+      el('cp-autres').textContent = autre ? (CM_ALL.find(x => x[0] === src) || [, 'Autres'])[1] : 'Autres';
+      vis.checked = chartOn; off.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === box.value)));
+      el('cp-warn').textContent = chartOn ? el('chart-warn').textContent : '';
+    };
+    const fermer = () => { pan.hidden = true; };
+    el('chart-btn').addEventListener('click', () => { chartSet(true); maj(); pan.hidden = false; });
+    pan.addEventListener('click', e => {
+      if (e.target === pan || e.target.closest('#cp-x')) return fermer();
+      const t = e.target.closest('.cp-t');
+      if (!t) return;
+      fermer();
+      if (t.dataset.v === 'autres') el('chart-pick').click(); else chartPick(t.dataset.v);
+    });
+    vis.addEventListener('change', () => { chartSet(vis.checked); maj(); if (!vis.checked) fermer(); });
+    off.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { box.value = b.dataset.v; box.dispatchEvent(new Event('change')); maj(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  })();
   if (chartOn) chartSet(true);
   el('wx-btn').addEventListener('click', () => (wxOn ? wxClose() : wxOpen()));
   el('wx-model').addEventListener('change', () => { ui.models.value = el('wx-model').value; ui.models.dispatchEvent(new Event('change')); });
@@ -3288,9 +3310,6 @@
         for (const id of ['wx-bar', 'tide-box', 'ruler-box']) { const r = el(id).getBoundingClientRect(); if (r.height && r.top > m.top + 60) by = Math.min(by, r.top - 52); }
       }
       btn.style.left = `${bx}px`; btn.style.top = `${by}px`;
-      // Le choix du cache suit le bouton, pour ne jamais le recouvrir
-      const cc = document.getElementById('cache-choix');
-      if (cc) { cc.style.left = `${bx}px`; cc.style.top = `${isMobile() && !couche ? by + btn.offsetHeight + 8 : by - 58}px`; }
       box.style.left = `${isMobile() ? m.left + 10 : m.left + m.width / 2 - 165}px`; box.style.top = `${isMobile() ? by + 52 : by - 70}px`;
       const ll = map.unproject([x, y]), d = leg(ll);
       chip.querySelector('b').textContent = txt(ll);
@@ -3377,22 +3396,11 @@
     const volume = el('o-cachemo'), lire = (n, d) => (document.cookie.match(new RegExp('(?:^|; )' + n + '=(\\d+)')) || [])[1] || d;
     const garderChoix = (n, v) => { document.cookie = `${n}=${v}; Max-Age=31536000; Path=/; Secure; SameSite=Lax`; };
     box.value = dispo ? lire('tiki_cache', '0') : '0';
+    if (!dispo) el('cp-src').querySelectorAll('button').forEach(b => { b.disabled = true; });
     volume.value = lire('tiki_cache_mo', '200');
     const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(`sw.js?cartes=${box.value}&mo=${volume.value}`).catch(() => {}); };
-    // Le même choix que dans les réglages, posé sur la carte quand la carte marine est allumée
-    const choix = document.createElement('div'); choix.id = 'cache-choix'; choix.className = 'chart-seg'; choix.hidden = true;
-    choix.setAttribute('role', 'group'); choix.setAttribute('aria-label', 'Origine de la carte');
-    for (const [v, t] of [['0', 'En ligne'], ['2', 'En cache'], ['1', 'Les deux']]) {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = t; choix.appendChild(b);
-    }
-    document.body.appendChild(choix);
     const rappel = () => {
       el('cache-aide').textContent = ['La carte vient d’internet, ce que vous regardez est gardé', 'La carte d’internet, avec vos zones gardées en jaune', 'Seulement ce qui est gardé, les trous en gris'][+box.value];
-      choix.hidden = !(dispo && chartOn);
-      if (choix.hidden) return;
-      for (const b of choix.children) b.setAttribute('aria-pressed', String(b.dataset.v === box.value));
-      const b = el('viseur-saisir').getBoundingClientRect();
-      choix.style.left = `${b.left}px`; choix.style.top = `${isMobile() && !matchMedia('(max-height: 450px) and (min-width: 560px)').matches ? b.bottom + 8 : b.top - 58}px`;
     };
     // Redemande les cartes affichées, pour voir tout de suite l'effet du mode choisi
     const recharger = () => {
@@ -3422,7 +3430,6 @@
       if (box.value !== '0' && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     };
     box.addEventListener('change', () => { choisir(); voir(); });
-    choix.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { box.value = b.dataset.v; choisir(); voir(); } });
     volume.addEventListener('change', async () => { garderChoix('tiki_cache_mo', volume.value); sw(); if (dispo) { await elaguer(); mesurer(); voir(); } });
     document.addEventListener('click', () => setTimeout(rappel, 0));
     // Vider demande d'abord une confirmation : les cartes gardées ne reviennent qu'avec internet
@@ -4851,7 +4858,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=273`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=274`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
