@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=269'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=270'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3817,7 +3817,7 @@
       }
       const segTxt = r.error && P.length > 2 ? `Tronçon ${r.seg + 1} (${r.seg === 0 ? 'départ' : 'point ' + r.seg} \u2192 ${r.seg === P.length - 2 ? 'arrivée' : 'point ' + (r.seg + 1)}) : ` : '';
       drawIsos(r.error ? r.isos : []);
-      if (r.error === 'horizon' && r.rej && r.rej.calm > 6) throw new Error(segTxt + 'Pas de route : pas assez de vent sur le trajet (calme). Autorisez le moteur (Réglages bateau) ou changez l\u2019heure de départ.');
+      if (r.error === 'horizon' && r.rej && r.rej.calm > 6) throw new Error(segTxt + 'Pas de route : pas assez de vent sur le trajet (calme). Autorisez le moteur (Réglages) ou changez l\u2019heure de départ.');
       if (r.error === 'horizon') {
         const end = dfmt.format(new Date(wind.t0 + (wind.nt - 1) * 3.6e6));
         throw new Error(segTxt + (M.fine
@@ -3832,16 +3832,16 @@
         const here = `Au départ : vent ${w0 ? nf0.format(w0.tws) + ' nds' : '–'}${v0 ? `, vagues ${nf1.format(v0.hs)} m` : ''}.`;
         if (R.wave > 0 && R.wave >= R.wind) {
           const need = Math.ceil(Math.max(R.waveMin, v0 ? v0.hs : 0) * 2) / 2 + 0.5;
-          throw new Error(segTxt + `Bloqué par les vagues : elles dépassent votre maximum de ${nf1.format(OPT.hmax)} m. ${here} Montez « Vagues max » à ${nf1.format(need)} m environ (Réglages bateau), ou partez plus tard.`);
+          throw new Error(segTxt + `Bloqué par les vagues : elles dépassent votre maximum de ${nf1.format(OPT.hmax)} m. ${here} Montez « Vagues max » à ${nf1.format(need)} m environ (Réglages), ou partez plus tard.`);
         }
         if (R.wind > 0) {
           const need = Math.ceil(Math.max(R.windMin, w0 ? w0.tws : 0)) + 2;
-          throw new Error(segTxt + `Bloqué par le vent : il dépasse votre maximum de ${nf0.format(OPT.wmax)} nds. ${here} Montez « Vent max » à ${nf0.format(need)} nds environ (Réglages bateau), ou partez plus tard.`);
+          throw new Error(segTxt + `Bloqué par le vent : il dépasse votre maximum de ${nf0.format(OPT.wmax)} nds. ${here} Montez « Vent max » à ${nf0.format(need)} nds environ (Réglages), ou partez plus tard.`);
         }
       }
       if (r.error === 'stuck') throw new Error(segTxt + 'La route ne progresse plus : côte, pas assez de vent, ou vent ou vagues au-dessus de vos maximums. Déplacez un point plus au large, montez le vent max ou les vagues max, ou autorisez le moteur.');
       if (r.error && r.rej && r.rej.land > 0) throw new Error(segTxt + 'Pas de route trouvée : la terre bloque le passage. Placez le départ et l\u2019arrivée bien en mer, ou ajoutez un point de passage.');
-      if (r.error) throw new Error(segTxt + 'Pas de route trouvée : pas assez de vent sur le trajet. Autorisez le moteur (Réglages bateau) ou changez l\u2019heure de départ.');
+      if (r.error) throw new Error(segTxt + 'Pas de route trouvée : pas assez de vent sur le trajet. Autorisez le moteur (Réglages) ou changez l\u2019heure de départ.');
 
       fixWaits(r, h0);
       return { ...r, sarg: avoid ? sg : null, t0: wind.t0, h0, tStart, model: mName, modelId: model, wName, snapped: S0.some(x => x.moved > 0.05), coastCut: coastCut || !fineOn, hazCut, dmin: OPT.dmin, coastM: OPT.coast, noWaves: !waves, wind, waves, currents, useCur: !!(OPT.cur && currents) };
@@ -4846,7 +4846,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=269`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=270`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
