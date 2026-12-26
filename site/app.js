@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=274'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=275'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3138,26 +3138,32 @@
     el('cm-list').addEventListener('click', e => { const b = e.target.closest('.cm-it'); if (!b) return; chartPick(b.dataset.v); close(); });
   })();
   map.on('moveend', () => { if (chartOn && chartSrc === 'auto' && autoSrc() !== chartEff) chartSet(true); });
-  // Un toucher sur « Carte » : la carte marine s'allume et le panneau s'ouvre
+  // « Carte » : la carte marine s'allume et le panneau s'ouvre
   (function () {
-    const pan = el('carte-pan'), off = el('cp-src'), vis = el('cp-vis'), box = el('o-cache');
+    const pan = el('carte-pan'), off = el('cp-src'), box = el('o-cache');
     const maj = () => {
       const src = chartSrc, autre = !['auto', 'sea', 'shom'].includes(src);
       pan.querySelectorAll('.cp-t').forEach(b => b.setAttribute('aria-pressed', String(chartOn && b.dataset.v === (autre ? 'autres' : src))));
       el('cp-autres').textContent = autre ? (CM_ALL.find(x => x[0] === src) || [, 'Autres'])[1] : 'Autres';
-      vis.checked = chartOn; off.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === box.value)));
+      off.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === box.value)));
       el('cp-warn').textContent = chartOn ? el('chart-warn').textContent : '';
     };
     const fermer = () => { pan.hidden = true; };
-    el('chart-btn').addEventListener('click', () => { chartSet(true); maj(); pan.hidden = false; });
+    // Comme les autres boutons de droite : un toucher allume, le suivant éteint
+    el('chart-btn').addEventListener('click', () => { if (chartOn) { chartSet(false); fermer(); } else { chartSet(true); maj(); pan.hidden = false; } });
     pan.addEventListener('click', e => {
-      if (e.target === pan || e.target.closest('#cp-x')) return fermer();
+      if (e.target === pan) {
+        // Le fond du panneau recouvre la barre : un toucher sur « Carte » doit quand même éteindre
+        const r = el('chart-btn').getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) chartSet(false);
+        return fermer();
+      }
+      if (e.target.closest('#cp-x')) return fermer();
       const t = e.target.closest('.cp-t');
       if (!t) return;
       fermer();
       if (t.dataset.v === 'autres') el('chart-pick').click(); else chartPick(t.dataset.v);
     });
-    vis.addEventListener('change', () => { chartSet(vis.checked); maj(); if (!vis.checked) fermer(); });
     off.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { box.value = b.dataset.v; box.dispatchEvent(new Event('change')); maj(); } });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
   })();
@@ -4858,7 +4864,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=274`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=275`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }

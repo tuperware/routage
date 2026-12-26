@@ -942,17 +942,11 @@ body.wx #cache-choix,body.ruler #cache-choix{display:none}
 .cp-shom { background: linear-gradient(160deg, #f3d98b 38%, #8cc8e4 38%, #fff); }
 .cp-plus { background: #e6ebf2; }
 .cp-plus::after { content: "…"; font-size: 28px; color: #1f5f8b; line-height: 1; margin-top: -12px; }
-.cp-row { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-top: 8px; border-top: 1px solid #e3e0d8; font-weight: 600; font-size: 16px; cursor: pointer; }
-.cp-row input { appearance: none; -webkit-appearance: none; width: 54px; height: 32px; margin: 0; border-radius: 16px; background: #c4cdd9; position: relative; cursor: pointer; flex-shrink: 0; }
-.cp-row input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
-.cp-row input:checked { background: #1f5f8b; }
-.cp-row input:checked::after { left: 25px; }
-.cp-warn { margin: 4px 0 0; font-size: 12px; color: #6a7789; }
+.cp-warn { margin: 12px 0 0; font-size: 12px; color: #6a7789; }
 .cp-warn:empty { display: none; }
 .cp-src { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e3e0d8; }
 .cp-src button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 60px; padding: 7px 0; border: 0; border-radius: 14px; background: #e6ebf2; color: #1f5f8b; font: 600 13px/1.2 inherit; font-family: inherit; cursor: pointer; }
 .cp-src button[aria-pressed="true"] { background: #1f5f8b; color: #fff; }
 .cp-src button:disabled { opacity: .45; }
-.cp-src + .cp-row { margin-top: 12px; }
 .cp-sub { margin: 14px 0 8px; padding-top: 12px; border-top: 1px solid #e3e0d8; font-size: 16px; font-weight: 600; }
 .cp-sub + .cp-src { margin-top: 0; padding-top: 0; border-top: 0; }
