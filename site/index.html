@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=272" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=272">
+<link href="style.css?v=273" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=273">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=272">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=273">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -82,7 +82,7 @@
         <button type="button" class="btn" id="o-reset">Revenir à la polaire d'origine</button>
       </div>
       <label class="set-row">
-        <span><b>Toutes allures</b><small>Dégrader si bateau chargé, carène sale, équipage prudent</small></span>
+        <span><b>Toutes allures</b><small>Bateau chargé ou carène sale</small></span>
         <span class="num"><input type="number" id="o-pol" min="40" max="110" step="5" value="100" inputmode="numeric"><i>%</i></span>
       </label>
       <div class="set-row col spi-set">
@@ -95,40 +95,40 @@
       </label>
       <h3 class="set-grp">Route</h3>
       <label class="set-row">
-        <span><b>Vent max</b><small>La route évite les zones plus ventées</small></span>
+        <span><b>Vent max</b><small>Évite le vent plus fort</small></span>
         <span class="num"><input type="number" id="o-wmax" min="10" max="60" step="1" value="35" inputmode="numeric"><i>nds</i></span>
       </label>
       <div class="set-row col">
-        <span><b>Courant</b><small>Courant de marée compris (Météo-France, maille 8 km, 10 jours). Peu fiable près des côtes : ne remplace pas l'annuaire des marées.</small></span>
+        <span><b>Courant</b><small>Marée comprise. Peu fiable près des côtes.</small></span>
         <div class="seg pk" id="o-cur" data-v="1"><button type="button" data-v="1">Avec courant</button><button type="button" data-v="0">Sans courant</button></div>
       </div>
       <label class="set-row">
-        <span><b>Distance à la côte</b><small>La route reste à cette distance de la terre (50 m près du départ et de l'arrivée, pour sortir du port). Votre choix, hors plans</small></span>
+        <span><b>Distance à la côte</b><small>Écart gardé avec la terre</small></span>
         <span class="num"><input type="number" id="o-coast" min="50" max="2000" step="50" value="300" inputmode="numeric"><i>m</i></span>
       </label>
       <label class="set-row">
-        <span><b>Profondeur mini</b><small>La route évite les fonds plus petits et les dangers balisés (cardinales, épaves, roches). Fonds approximatifs, pas au zéro des cartes ; 0 = sans. Votre choix, hors plans</small></span>
+        <span><b>Profondeur mini</b><small>Approximative. 0 = sans</small></span>
         <span class="num"><input type="number" id="o-dmin" min="0" max="20" step="0.5" value="2" inputmode="decimal"><i>m</i></span>
       </label>
       <label class="set-row">
-        <span><b>Vagues max</b><small>La route évite les zones où les vagues sont plus hautes</small></span>
+        <span><b>Vagues max</b><small>Évite les vagues plus hautes</small></span>
         <span class="num"><input type="number" id="o-hmax" min="0.5" max="12" step="0.5" value="4" inputmode="decimal"><i>m</i></span>
       </label>
       <label class="set-row">
-        <span><b>Ralentir dans les vagues</b><small>Perte de vitesse par mètre de vague au-delà de 1 m : entière au près, moitié au travers, rien au portant. 0 = sans. Votre choix, hors plans</small></span>
+        <span><b>Ralentir dans les vagues</b><small>Perte par mètre de vague. 0 = sans</small></span>
         <span class="num"><input type="number" id="o-wvr" min="0" max="30" step="1" value="0" inputmode="numeric"><i>%</i></span>
       </label>
       <label class="set-row">
-        <span><b>Temps perdu par virement</b><small>À chaque virement ou empannage, la route compte ce temps perdu : elle évite les bords inutiles. 0 = sans. Votre choix, hors plans</small></span>
+        <span><b>Temps perdu par virement</b><small>Évite les bords inutiles. 0 = sans</small></span>
         <span class="num"><input type="number" id="o-man" min="0" max="10" step="0.5" value="1" inputmode="decimal"><i>min</i></span>
       </label>
       <h3 class="set-grp">Moteur</h3>
       <label class="set-row check">
-        <span><b>Moteur autorisé</b><small>Si la voile ne donne pas assez de vitesse</small></span>
+        <span><b>Moteur autorisé</b><small>Quand la voile ne suffit pas</small></span>
         <input type="checkbox" id="o-eng">
       </label>
       <label class="set-row eng">
-        <span><b>Vitesse mini sous voile</b><small>En dessous, on passe au moteur</small></span>
+        <span><b>Vitesse mini sous voile</b><small>En dessous : moteur</small></span>
         <span class="num"><input type="number" id="o-min" min="0.5" max="10" step="0.5" value="3" inputmode="decimal"><i>nds</i></span>
       </label>
       <label class="set-row eng">
@@ -136,7 +136,7 @@
         <span class="num"><input type="number" id="o-engs" min="1" max="12" step="0.5" value="5" inputmode="decimal"><i>nds</i></span>
       </label>
       <label class="set-row eng">
-        <span><b>Moteur face au vent jusqu'à</b><small>Au-delà, pas de moteur à moins de 60° du vent (mer de face). Votre choix, hors plans</small></span>
+        <span><b>Moteur face au vent jusqu'à</b><small>Au-delà, pas face au vent</small></span>
         <span class="num"><input type="number" id="o-engw" min="0" max="60" step="1" value="15" inputmode="decimal"><i>nds</i></span>
       </label>
       <h3 class="set-grp">Cartes</h3>
@@ -149,7 +149,7 @@
         </select>
       </label>
       <label class="set-row">
-        <span><b>Cartes marines en cache</b><small>Place maximum. Quand elle est pleine, les cartes les plus anciennes partent</small></span>
+        <span><b>Cartes marines en cache</b><small>Plein : les plus anciennes partent</small></span>
         <select id="o-cachemo" class="set-sel">
           <option value="100">100 Mo</option>
           <option value="200" selected>200 Mo</option>
@@ -427,8 +427,8 @@
   <form method="dialog"><button value="non" autofocus>Annuler</button><button value="oui" class="oui">Vider</button></form>
 </dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=272"></script>
-<script src="reefs.js?v=272"></script>
+<script src="polar.js?v=273"></script>
+<script src="reefs.js?v=273"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -442,6 +442,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=272"></script>
+<script src="app.js?v=273"></script>
 </body>
 </html>
