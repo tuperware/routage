@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=275'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=276'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3406,7 +3406,7 @@
     volume.value = lire('tiki_cache_mo', '200');
     const sw = () => { if ('serviceWorker' in navigator) navigator.serviceWorker.register(`sw.js?cartes=${box.value}&mo=${volume.value}`).catch(() => {}); };
     const rappel = () => {
-      el('cache-aide').textContent = ['La carte vient d’internet, ce que vous regardez est gardé', 'La carte d’internet, avec vos zones gardées en jaune', 'Seulement ce qui est gardé, les trous en gris'][+box.value];
+      el('cache-aide').textContent = ['La carte vient d’internet, ce que vous regardez est gardé', 'La carte d’internet, et la carte gardée si le réseau est faible', 'Seulement ce qui est gardé, les trous en gris'][+box.value];
     };
     // Redemande les cartes affichées, pour voir tout de suite l'effet du mode choisi
     const recharger = () => {
@@ -3444,8 +3444,8 @@
     ask.addEventListener('click', e => { e.stopPropagation(); if (e.target === ask) ask.close('non'); });
     ask.addEventListener('close', async () => { if (ask.returnValue !== 'oui') return; await caches.delete('cartes-v1'); mesurer(); voir(); });
 
-    // ---------- Vue du cache : un carré jaune par zone enregistrée ----------
-    const vue = { get checked() { return chartOn && box.value !== '0'; } };
+    // ---------- Cache seul : ce qui n'est pas gardé est grisé ----------
+    const vue = { get checked() { return chartOn && box.value === '2'; } };
     let affiche = false;
     const HOTE = { sea: 'tiles.openwaters.io', shom: 'data.geopf.fr', ihm: 'ideihm.covam.es', noaa: 'gis.charttools.noaa.gov', bra: 'idem.marinha.mil.br',
       nor: 'cache.kartverket.no', fin: 'julkinen.traficom.fi', isl: 'gis.lmi.is', swe: 'geokatalog.sjofartsverket.se', por: 'enc.hidrografico.pt',
@@ -3500,7 +3500,7 @@
     async function voir() {
       const n = ++tour, actif = vue.checked;
       affiche = actif;
-      const feats = [], vus = new Set();
+      const vus = new Set();
       if (actif) {
         const hotes = chartOn && HOTE[chartEff];
         const lo = Math.min(Math.floor(map.getZoom()), 13);
@@ -3508,12 +3508,11 @@
           const u = new URL(k.url);
           if (hotes && !hotes.split(' ').includes(u.hostname)) continue;
           const t = emprise(u);
-          if (!t || t[0] < lo || t[0] > lo + 4) continue; // du niveau de l'écran aux zooms plus fins : carrés plus petits
+          if (!t || t[0] < lo || t[0] > lo + 4) continue; // du niveau de l'écran aux zooms plus fins
           const [z, o, s0, e, nd] = t;
           const id = `${z}/${Math.round((o + 180) / 360 * 2 ** z)}/${Math.round((1 - Math.asinh(Math.tan(nd * Math.PI / 180)) / Math.PI) / 2 * 2 ** z)}`;
           if (vus.has(id)) continue;
           vus.add(id);
-          feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[o, s0], [e, s0], [e, nd], [o, nd], [o, s0]]] } });
         }
         if (n !== tour) return;
       }
@@ -3524,12 +3523,6 @@
       else if (actif) {
         map.addSource('cachegris', { type: 'geojson', data: gris });
         map.addLayer({ id: 'cachegris', type: 'fill', source: 'cachegris', paint: { 'fill-color': '#59616b', 'fill-opacity': 0.34, 'fill-antialias': false } }, dessous);
-      }
-      const data = { type: 'FeatureCollection', features: feats };
-      if (map.getSource('cachevue')) map.getSource('cachevue').setData(data);
-      else if (actif) {
-        map.addSource('cachevue', { type: 'geojson', data });
-        map.addLayer({ id: 'cachevue', type: 'line', source: 'cachevue', paint: { 'line-color': '#f5c400', 'line-width': 1 } }, dessous);
       }
     }
     let attente = 0;
@@ -4864,7 +4857,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=275`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=276`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
