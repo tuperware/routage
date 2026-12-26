@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=277'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=278'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3149,6 +3149,36 @@
       el('cp-warn').textContent = chartOn ? el('chart-warn').textContent : '';
     };
     const fermer = () => { pan.hidden = true; };
+    // Bandeau coulissant : replié, il reste une languette en bas tant que la carte marine est allumée
+    const lang = el('cp-tab');
+    const placer = () => {
+      lang.hidden = !(chartOn && pan.hidden);
+      if (lang.hidden) return;
+      let bas = 0;
+      for (const id of ['panel', 'wx-bar', 'ruler-box', 'tide-box']) {
+        const e = document.getElementById(id); if (!e) continue;
+        const r = e.getBoundingClientRect();
+        // seulement ce qui occupe le bas de l'écran, sous la languette
+        if (r.height && r.bottom > innerHeight - 30 && r.left < innerWidth / 2 + 90 && r.right > innerWidth / 2 - 90 && r.top > 80) bas = Math.max(bas, innerHeight - r.top);
+      }
+      lang.style.bottom = `${bas}px`;
+    };
+    const ouvrir = () => { maj(); pan.hidden = false; };
+    new MutationObserver(placer).observe(pan, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(placer).observe(el('chart-btn'), { attributes: true, attributeFilter: ['aria-pressed'] });
+    document.addEventListener('click', () => setTimeout(placer, 350));
+    // La barre météo ou le volet changent de hauteur après leur ouverture : la languette suit
+    if (window.ResizeObserver) { const ro = new ResizeObserver(placer); for (const id of ['panel', 'wx-bar', 'ruler-box', 'tide-box']) { const e = document.getElementById(id); if (e) ro.observe(e); } }
+    addEventListener('resize', placer);
+    lang.addEventListener('click', ouvrir);
+    // Glisser vers le bas replie, vers le haut rouvre
+    const glisser = (zone, sens, action) => {
+      let y0 = null;
+      zone.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+      zone.addEventListener('touchend', e => { if (y0 !== null && (e.changedTouches[0].clientY - y0) * sens > 30) { e.preventDefault(); action(); } y0 = null; });
+    };
+    glisser(el('cp-head'), 1, () => fermer());
+    glisser(lang, -1, ouvrir);
     // Comme les autres boutons de droite : un toucher allume, le suivant éteint
     el('chart-btn').addEventListener('click', () => { if (chartOn) { chartSet(false); fermer(); } else { chartSet(true); maj(); pan.hidden = false; } });
     pan.addEventListener('click', e => {
@@ -4857,7 +4887,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=277`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=278`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
