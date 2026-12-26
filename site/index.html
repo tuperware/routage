@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=276" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=276">
+<link href="style.css?v=277" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=277">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=276">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=277">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -39,7 +39,7 @@
 </div>
 <div class="cp-back" id="carte-pan" hidden role="dialog" aria-modal="true" aria-labelledby="cp-h">
   <div class="cp">
-    <div class="cp-head"><h2 id="cp-h">Carte marine</h2><button type="button" class="cm-x" id="cp-x" aria-label="Fermer">×</button></div>
+    <div class="cp-head"><h2 id="cp-h">Cartes marines</h2><button type="button" class="cm-x" id="cp-x" aria-label="Fermer">×</button></div>
     <div class="cp-tiles"><button type="button" class="cp-t" data-v="auto" aria-pressed="false"><i class="cp-auto"></i><span>Auto</span></button><button type="button" class="cp-t" data-v="sea" aria-pressed="false"><i class="cp-sea"></i><span>Seamap</span></button><button type="button" class="cp-t" data-v="shom" aria-pressed="false"><i class="cp-shom"></i><span>SHOM</span></button><button type="button" class="cp-t" data-v="autres" aria-pressed="false"><i class="cp-plus"></i><span id="cp-autres">Autres</span></button></div>
     <h3 class="cp-sub" id="cp-src-h">Source des cartes</h3>
     <div class="cp-src" id="cp-src" role="group" aria-labelledby="cp-src-h"><button type="button" data-v="2" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10m-4-4 4 4 4-4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>Cache</span></button><button type="button" data-v="0" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.2 4.4 4.4 0 0 0 7 18z"/></svg><span>Internet</span></button><button type="button" data-v="1" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.2 4.4 4.4 0 0 0 7 18z"/><path d="m9 13 2.2 2.2L15.5 11"/></svg><span>Les deux</span></button></div>
@@ -172,7 +172,7 @@
       </div>
       <details class="set-row sub-fold">
         <summary><span><b>Sans internet (mode avion)</b><small>Ce qui marche hors ligne</small></span></summary>
-        <p class="small">Avant de partir, ouvrez Routage avec internet et attendez 1 à 2 minutes (environ 37 Mo, Wi-Fi conseillé).<br>Sans réseau, vous avez le monde en vue large, l'Europe et la Méditerranée en vue moyenne et les zones récemment regardées.<br>Cartes marines : touchez « Carte », seules les zones déjà vues s'affichent.<br>La météo et le calcul de route demandent internet.</p>
+        <p class="small">Avant de partir, ouvrez Routage avec internet et attendez 1 à 2 minutes (environ 37 Mo, Wi-Fi conseillé).<br>Sans réseau, vous avez le monde en vue large, l'Europe et la Méditerranée en vue moyenne et les zones récemment regardées.<br>Cartes marines : touchez « Cartes », seules les zones déjà vues s'affichent.<br>La météo et le calcul de route demandent internet.</p>
       </details>
       <p class="set-auto" id="o-save">Réglages enregistrés automatiquement.</p>
       <button type="button" class="set-close" id="o-close">Fermer les réglages</button>
@@ -216,7 +216,7 @@
   </button>
   <button type="button" class="fab-btn" id="chart-btn" aria-pressed="false" aria-label="Afficher la carte marine">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v15M8 9h8M5 13a7 7 0 0 0 14 0M12 5a1.8 1.8 0 1 0 0-.01" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="3.8" r="1.8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-    <span>Carte</span>
+    <span>Cartes</span>
   </button>
   <button type="button" class="fab-btn" id="trace-btn" aria-pressed="false" aria-label="Traces enregistrées">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -436,8 +436,8 @@
   <form method="dialog"><button value="non" autofocus>Annuler</button><button value="oui" class="oui">Vider</button></form>
 </dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=276"></script>
-<script src="reefs.js?v=276"></script>
+<script src="polar.js?v=277"></script>
+<script src="reefs.js?v=277"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -451,6 +451,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=276"></script>
+<script src="app.js?v=277"></script>
 </body>
 </html>
