@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=271" rel="stylesheet">
-<link rel="icon" href="icon-192.png?v=271">
+<link href="style.css?v=272" rel="stylesheet">
+<link rel="icon" href="icon-192.png?v=272">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=271">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=272">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
@@ -86,12 +86,12 @@
         <span class="num"><input type="number" id="o-pol" min="40" max="110" step="5" value="100" inputmode="numeric"><i>%</i></span>
       </label>
       <div class="set-row col spi-set">
-        <span><b>Spi à bord</b><small>Sans spi : polaire sans spi (gréement de route 54,6 m² à toutes les allures), plus lente au portant. <a href="polaires/tiki38_charge_sans_spi.pol" download>Télécharger la polaire (.pol)</a></small></span>
-        <div class="seg pk" id="o-spi" data-v="1"><button type="button" data-v="1">Avec spi</button><button type="button" data-v="0">Sans spi</button></div>
+        <span><b>Spi</b></span>
+        <div class="seg pk" id="o-spi" data-v="1"><button type="button" data-v="1">Avec</button><button type="button" data-v="0">Sans</button></div>
       </div>
       <label class="set-row spi-row">
-        <span><b>Spi (light) jusqu'à</b><small>Au-delà, le plan de voilure conseille le plein 54,6 m². Votre choix, hors plans</small></span>
-        <span class="num"><input type="number" id="o-cx" min="5" max="40" step="1" value="20" inputmode="numeric"><i>nds</i></span>
+        <span><b>Jusqu'à</b></span>
+        <span class="num"><input type="number" id="o-cx" min="5" max="40" step="1" value="20" inputmode="numeric" aria-label="Spi jusqu'à"><i>nds</i></span>
       </label>
       <h3 class="set-grp">Route</h3>
       <label class="set-row">
@@ -427,8 +427,8 @@
   <form method="dialog"><button value="non" autofocus>Annuler</button><button value="oui" class="oui">Vider</button></form>
 </dialog>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="polar.js?v=271"></script>
-<script src="reefs.js?v=271"></script>
+<script src="polar.js?v=272"></script>
+<script src="reefs.js?v=272"></script>
 <div class="tr-back" id="tr-back" hidden>
  <div class="tr-sheet" role="dialog" aria-modal="true" aria-labelledby="tr-title">
   <div class="tr-head"><h2 id="tr-title">Traces</h2><button type="button" class="btn tr-x" id="tr-close" aria-label="Fermer">Fermer</button></div>
@@ -442,6 +442,6 @@
   <p class="tr-note">5 traces au maximum, gardées sur cet appareil.</p>
  </div>
 </div>
-<script src="app.js?v=271"></script>
+<script src="app.js?v=272"></script>
 </body>
 </html>
