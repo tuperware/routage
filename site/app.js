@@ -2805,7 +2805,7 @@
   }
   const NATIVE_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (NATIVE_APP) fetch('/?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=270'.slice(2);
+    const m = t.match(/app\.js\?v=(\d+)/), cur = 'v=271'.slice(2);
     if (m && m[1] !== cur) { const u = new URL(location.href); if (u.searchParams.get('rv') !== m[1]) { u.searchParams.set('rv', m[1]); location.replace(u.toString()); } }
   }).catch(() => {});
   el('wx-grib').addEventListener('click', () => {
@@ -3953,11 +3953,15 @@
     gpsChip('');
     const effacer = () => { b.setAttribute('aria-pressed', 'false'); if (gpsMk) { gpsMk.remove(); gpsMk = null; } };
     if (b.getAttribute('aria-pressed') === 'true') { effacer(); return; }
-    const rate = t => { b.setAttribute('aria-pressed', 'false'); gpsChip(t); setTimeout(() => { if (n === gpsSeq) gpsChip(''); }, 6000); };
+    const rate = t => { b.setAttribute('aria-pressed', 'false'); gpsChip(t); setTimeout(() => { if (n === gpsSeq) gpsChip(''); }, 10000); };
     if (!navigator.geolocation) { rate('Pas de GPS sur cet appareil.'); return; }
     b.setAttribute('aria-pressed', 'true');
+    // GPS éteint : le téléphone peut ne rien répondre pendant longtemps, on prévient sans attendre
+    const attente = setTimeout(() => { if (n === gpsSeq) gpsChip('Pas encore de position : vérifiez que le GPS est allumé.'); }, 4000);
     navigator.geolocation.getCurrentPosition(g => {
+      clearTimeout(attente);
       if (n !== gpsSeq) return; // bouton retouché entre-temps
+      gpsChip('');
       const c = g.coords, ll = [c.longitude, c.latitude];
       const d = document.createElement('div'); d.className = 'gps-dot';
       const t = document.createElement('span'); t.className = 'gps-txt';
@@ -3971,8 +3975,9 @@
       gpsMk = new maplibregl.Marker({ element: d }).setLngLat(ll).addTo(map);
       map.easeTo({ center: ll, zoom: Math.max(map.getZoom(), 11), duration: 600 });
     }, e => {
+      clearTimeout(attente);
       if (n !== gpsSeq) return;
-      rate(e.code === 1 ? 'Position refusée : autorisez la localisation pour Routage dans le téléphone.' : 'Position introuvable. Réessayez à l\u2019extérieur.');
+      rate(e.code === 1 ? 'Position refusée : allumez le GPS et autorisez la localisation pour Routage.' : 'Pas de position : allumez le GPS, puis retouchez « Position ».');
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   });
 
@@ -4846,7 +4851,7 @@
   // Icône du logiciel : onglet du navigateur tout de suite ; appli Android au prochain démarrage
   function appIcon() {
     const k = ['c', 'm'].includes(OPT.ico) ? OPT.ico : 't';
-    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=270`;
+    const l = document.querySelector('link[rel="icon"]'); if (l) l.href = `ico/${k}-64.png?v=271`;
     try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppIcon; if (P) Promise.resolve(P.set({ kind: k })).catch(() => {}); else if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise('AppIcon', 'set', { kind: k }).catch(() => {}); } catch (e) {}
   }
   { const ib = el('o-ico').querySelector(`button[data-v="${OPT.ico || 't'}"]`); if (ib) { el('ico-cur-pv').innerHTML = ib.querySelector('.ico-pv').innerHTML; el('ico-cur-txt').textContent = ib.textContent; } }
